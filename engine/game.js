@@ -1,5 +1,6 @@
-import {createTerrainSync} from './terrain-sync.js?v=0450';
-import {runMatchedBenchmark,benchmarkReport} from './matched-benchmark.js?v=0450';
+import {createTerrainSync} from './terrain-sync.js?v=0460';
+import {createFramePump} from './frame-pump.js?v=0460';
+import {runMatchedBenchmark,benchmarkReport} from './matched-benchmark.js?v=0460';
 import {createSimulationCycle} from './simulation-cycle.js?v=0420';
 import {createProfiler} from './profiler.js?v=0390';
 import {decodeFactorySave} from './save-transfer.js?v=0350';
@@ -50,28 +51,41 @@ const notice=s=>{
 const materialNames=[['Sand',T.SAND],['Water',T.WATER],['Stone',T.STONE],['Ore',T.ORE],['Fire',T.FIRE],['Metal',T.METAL],['Steam',T.STEAM],['Wet Sand',T.WET_SAND],['Gold',T.GOLD],['Residue',T.RESIDUE],['Ash',T.BURNT_RESIDUE],['Ice',T.ICE],['Lava',T.LAVA],['Glass',T.GLASS],['Sandsoil',T.SANDSOIL],['Silt',T.SILT],['Oil',T.OIL],['Crystal',T.CRYSTAL],['Basalt',T.BASALT],['Acid',T.ACID],['Vapour',T.VAPOUR],['Snow',T.SNOW],['Artefact',T.ARTIFACT],['Obsidian',T.OBSIDIAN],['Fuel',T.FUEL],['Erase',T.AIR],['Dig',-1]];
 const restrictedMaterials=new Set([T.ORE,T.GOLD,T.WET_SAND,T.RESIDUE,T.BURNT_RESIDUE,T.OIL,T.CRYSTAL,T.FUEL,T.ARTIFACT]);
 const buildNames=['generator','drill','collector','furnace','solar','wind','storage','belt','pump','pipe','pipeoutlet','mixer','sifter','oilrig','distiller','combustor','battery','crystaldrill','surveyor','stabilizer','support','crusher','warehouse','deepdrill','refinery','hopper','kiln','press','filter','cooler','excavator','condenser','waterwheel'];
-const performanceNow=()=>performance.now(),profiler=createProfiler(),terrainSync=createTerrainSync();
+let livePump=null,liveStep=0,liveFrameMeasure=null,asyncSimWork=0,asyncMeasured=0,workerWakeBase=0;
+const performanceNow=()=>performance.now(),profiler=createProfiler(),terrainSync=createTerrainSync({onReady:()=>livePump?.wake()});
 const cycle=createSimulationCycle({dynamics,hybrid,structures,factory,autonomy,living,intelligence,core,hooks:{
  automation:()=>sound.play('automation'),production:()=>operations?.recordProduction(),
  delivery:()=>{saveEngine(true);operations?.render();coreUI?.render()},pipeBurst:()=>saveEngine(true),structureEvent:()=>saveEngine(true),
  event:msg=>{notice(msg);if(/damage|lost|overheat|warning|failure/i.test(msg))sound.play('warning')}
 }});
-let profileTick=0,profileWorkerStats=null,profileMode='',profileStartedAt=0,benchmarkController=null;
+// Response tasks are still main-thread commits: debit the existing accumulator and
+// finish downstream work in the same turn. No more than the current frame credit.
+function pumpMeasure(reason,label,fn){
+ if(reason==='frame'&&liveFrameMeasure)return liveFrameMeasure(label,fn);
+ if(!profiler.active)return fn();
+ const start=performanceNow();try{return fn()}finally{const ms=performanceNow()-start;profiler.add(label,ms);asyncMeasured+=ms}
+}
+livePump=createFramePump({clock:performanceNow,allowed:()=>!paused&&!document.hidden&&speed===1&&terrainSync.enabled&&acc>=liveStep&&liveStep>0,
+ advance:reason=>pumpMeasure(reason,'Terrain physics',()=>terrainSync.advance(world,true)),
+ finish:(_outcome,reason)=>{acc-=liveStep;cycle.finish((label,fn)=>pumpMeasure(reason,label,fn))},
+ onWork:({reason,ms})=>{if(reason==='wake')asyncSimWork+=ms}
+});
+let profileTick=0,profileWorkerStats=null,profilePumpStats=null,profileMode='',profileStartedAt=0,benchmarkController=null;
 function syncWorkerUI(){
  const s=terrainSync.stats,b=$('workerToggle');
  b.textContent=s.enabled?'Worker On':'Worker Off';b.classList.toggle('active',s.enabled);b.setAttribute('aria-pressed',String(s.enabled));
  const description=s.error?'Fallback: '+s.error:s.enabled?(speed===1?'Experimental worker · 1×':'Main thread at '+speed+'× speed'):'Main-thread engine';
- const text=description+' · '+s.commits+' worker commits · '+s.stale+' stale replays · '+s.fallbacks+' error fallbacks';
+ const text=description+' · '+s.commits+' worker commits · '+s.stale+' stale replays · '+s.fallbacks+' error fallbacks · '+Math.max(0,livePump.stats.wakeCommits-workerWakeBase)+' response-driven steps';
  if($('workerStatus').textContent!==text)$('workerStatus').textContent=text;
 }
-function invalidateTerrain(){terrainSync.cancel();syncWorkerUI()}
+function invalidateTerrain(){livePump?.invalidate();terrainSync.cancel();syncWorkerUI()}
 function resetTerrainProfile(){cancelBenchmark();invalidateTerrain();stopProfile('Stopped when factory changed')}
 function showProfile(message='Recording complete'){
  const r=profiler.result(),w=terrainSync.stats,base=profileWorkerStats||w,seconds=Math.max(.001,(performanceNow()-profileStartedAt)/1000),ticks=Math.max(0,world.tick-profileTick);$('profileStart').textContent='Record 10 seconds';
- $('profileResult').textContent=message+' · '+r.frames+' frame intervals\n'+r.fps+' FPS average · '+r.p95+' ms p95 · '+r.over33+' frames over 33 ms\n'+r.stages.map(s=>s.label+': '+s.ms+' ms ('+s.share+'%)').join('\n')+'\nTerrain ticks: '+ticks+' ('+(ticks/seconds).toFixed(1)+' ticks/s) · '+Math.max(0,w.commits-base.commits)+' worker commits · '+Math.max(0,w.stale-base.stale)+' stale replays\nMode: '+profileMode+' → '+(w.enabled&&speed===1?'Worker':'Main thread')+'\nWorker copy '+Math.max(0,w.copyMs-base.copyMs).toFixed(2)+' ms · validation '+Math.max(0,w.validationMs-base.validationMs).toFixed(2)+' ms · apply '+Math.max(0,w.applyMs-base.applyMs).toFixed(2)+' ms · returned compute '+Math.max(0,w.workerMs-base.workerMs).toFixed(2)+' ms. GPU work is not measured.';
+ $('profileResult').textContent=message+' · '+r.frames+' frame intervals\n'+r.fps+' FPS average · '+r.p95+' ms p95 · '+r.over33+' frames over 33 ms\n'+r.stages.map(s=>s.label+': '+s.ms+' ms ('+s.share+'%)').join('\n')+'\nTerrain ticks: '+ticks+' ('+(ticks/seconds).toFixed(1)+' ticks/s) · '+Math.max(0,w.commits-base.commits)+' worker commits · '+Math.max(0,w.stale-base.stale)+' stale replays\nMode: '+profileMode+' → '+(w.enabled&&speed===1?'Worker':'Main thread')+'\nWorker copy '+Math.max(0,w.copyMs-base.copyMs).toFixed(2)+' ms · validation '+Math.max(0,w.validationMs-base.validationMs).toFixed(2)+' ms · apply '+Math.max(0,w.applyMs-base.applyMs).toFixed(2)+' ms · returned compute '+Math.max(0,w.workerMs-base.workerMs).toFixed(2)+' ms. Reply queue '+Math.max(0,w.queueWaitMs-base.queueWaitMs).toFixed(2)+' ms · '+Math.max(0,livePump.stats.wakeCommits-(profilePumpStats?.wakeCommits||0))+' response-driven commits. GPU work is not measured.';
 }
 function stopProfile(message){if(profiler.active){profiler.stop();showProfile(message)}}
-function profileStart(){if(profiler.active){stopProfile('Stopped early');return}if(paused){notice('Resume the factory to record performance');return}profileTick=world.tick;profileStartedAt=performanceNow();profileWorkerStats=terrainSync.stats;profileMode=terrainSync.enabled&&speed===1?'Worker':'Main thread';profiler.start();$('profileStart').textContent='Stop recording';$('profileResult').textContent='Recording for 10 seconds. Keep playing, or leave this panel open.'}
+function profileStart(){if(profiler.active){stopProfile('Stopped early');return}if(paused){notice('Resume the factory to record performance');return}profileTick=world.tick;profileStartedAt=performanceNow();profileWorkerStats=terrainSync.stats;profilePumpStats=livePump.stats;asyncMeasured=0;asyncSimWork=0;profileMode=terrainSync.enabled&&speed===1?'Worker':'Main thread';profiler.start();$('profileStart').textContent='Stop recording';$('profileResult').textContent='Recording for 10 seconds. Keep playing, or leave this panel open.'}
 function cancelBenchmark(){benchmarkController?.abort()}
 async function startBenchmark(){
  if(benchmarkController){cancelBenchmark();return}
@@ -81,7 +95,7 @@ async function startBenchmark(){
  const b=$('benchmarkStart'),status=$('benchmarkStatus'),result=$('benchmarkResult'),copy=$('benchmarkCopy');
  b.textContent='Cancel benchmark';copy.disabled=true;result.value='Running isolated factories…';status.textContent='Preparing disposable worlds. Your factory is paused.';
  try{
-  const report=await runMatchedBenchmark({signal:c.signal,onProgress:p=>{status.textContent=p.load+' · '+p.mode+' · '+p.completed+'/'+p.ticks+' ticks'}});
+  const report=await runMatchedBenchmark({comparison:true,rounds:2,signal:c.signal,onProgress:p=>{status.textContent=p.load+' · '+p.mode+' · round '+p.round+'/'+p.rounds+' · '+p.completed+'/'+p.ticks+' ticks'}});
   result.value=benchmarkReport(report);copy.disabled=false;status.textContent=report.passed?(report.workerAvailable?'Complete · exact quiet and busy state match':'Complete · state match, worker fell back'):'Complete · state mismatch: keep worker off';
   notice('Diagnostic finished. Your factory remains paused.');
  }catch(e){result.value=c.signal.aborted?'Cancelled. Disposable worlds discarded.':'Diagnostic failed: '+(e.message||e);status.textContent=c.signal.aborted?'Cancelled':'Diagnostic failed';copy.disabled=false}
@@ -142,7 +156,7 @@ function updateGPU(time=worldTime){
 }
 function makeTools(){
  $('profileStart').onclick=profileStart;$('benchmarkStart').onclick=startBenchmark;$('benchmarkCopy').onclick=copyBenchmark;
- $('workerToggle').onclick=()=>{stopProfile('Stopped when engine mode changed');terrainSync.enable(!terrainSync.enabled);syncWorkerUI();notice(terrainSync.enabled?'Experimental terrain worker enabled at 1× speed':'Standard engine enabled')};syncWorkerUI();
+ $('workerToggle').onclick=()=>{stopProfile('Stopped when engine mode changed');livePump.invalidate();workerWakeBase=livePump.stats.wakeCommits;terrainSync.enable(!terrainSync.enabled);syncWorkerUI();notice(terrainSync.enabled?'Experimental terrain worker enabled at 1× speed':'Standard engine enabled')};syncWorkerUI();
  const mat=$('materials'),machines=$('factoryTools');
  for(const [name,id] of materialNames){if(id===-1)continue;const b=document.createElement('button');b.textContent=name;b.dataset.material=id;b.dataset.restricted=restrictedMaterials.has(id)?'1':'0';if(id>=0&&COLORS[id]){const color=COLORS[id];b.style.borderLeft='4px solid rgb('+color.join(',')+')'}b.onclick=()=>{if(!factory.creative&&id!==-1){notice('Career Mode: free material spawning is locked. Use Excavate or switch to Creative.');sound.play('error');return}material=id;mode='paint';refreshButtons();sound.play('select');notice(name+' tool selected')};mat.append(b)}
  for(const kind of buildNames){const b=document.createElement('button');const title=document.createElement('strong'),price=document.createElement('small');title.textContent=CATALOG[kind]?.title||kind;price.textContent='$'+PRICES[kind];b.append(title,price);b.dataset.machine=kind;b.onclick=()=>{if(!unlocked(kind,factory)){notice((CATALOG[kind]?.title||kind)+' locked: '+unlockHint(kind));shell?.refreshCatalog();return}building=kind;buildCell=null;buildDirection=0;mode='build';refreshButtons();sound.play('select');notice('Touch the world to preview '+(CATALOG[kind]?.title||kind))};machines.append(b)}
@@ -162,7 +176,7 @@ function makeTools(){
  $('soundAmbience').onclick=()=>{sound.setAmbience(!sound.ambience);$('soundAmbience').textContent=sound.ambience?'Ambience On':'Ambience Off';$('soundAmbience').classList.toggle('active',sound.ambience);try{localStorage.setItem('industrium-ambience',sound.ambience?'on':'off')}catch(e){}};
  $('soundVolume').oninput=e=>{sound.setVolume(Number(e.target.value)/100);try{localStorage.setItem('industrium-volume',e.target.value)}catch(e){}};
  $('performanceMode').value=perfController.mode;
- $('performanceMode').onchange=e=>{perfController.setMode(e.target.value);try{localStorage.setItem('industrium-performance',perfController.mode)}catch(err){}updateGPU();notice('Performance profile: '+perfController.mode)};
+ $('performanceMode').onchange=e=>{livePump.invalidate();perfController.setMode(e.target.value);try{localStorage.setItem('industrium-performance',perfController.mode)}catch(err){}updateGPU();notice('Performance profile: '+perfController.mode)};
  $('chunkToggle').textContent=world.chunked?'Chunks On':'Chunks Off';$('chunkToggle').classList.toggle('active',world.chunked);
  $('chunkToggle').onclick=()=>{invalidateTerrain();world.chunked=!world.chunked;world.chunkEpoch=-1;$('chunkToggle').textContent=world.chunked?'Chunks On':'Chunks Off';$('chunkToggle').classList.toggle('active',world.chunked);try{localStorage.setItem('industrium-chunks',world.chunked?'on':'off')}catch(e){}notice('Chunk acceleration '+(world.chunked?'enabled':'disabled'))};
  $('spriteToggle').textContent=spriteMode?'Sprites On':'Sprites Off';$('spriteToggle').classList.toggle('active',spriteMode);
@@ -173,7 +187,7 @@ function makeTools(){
  $('hybridToggle').onclick=()=>{hybrid.enabled=!hybrid.enabled;$('hybridToggle').textContent=hybrid.enabled?'Hybrid On':'Hybrid Off';$('hybridToggle').classList.toggle('active',hybrid.enabled);if(!hybrid.enabled)hybridGraphics?.clear();try{localStorage.setItem('industrium-hybrid',hybrid.enabled?'on':'off')}catch(e){}notice('Hybrid rendering and microphysics '+(hybrid.enabled?'enabled':'disabled'))};
  $('hybridDetail').value=hybrid.detail;
  $('hybridDetail').onchange=e=>{hybrid.detail=e.target.value;try{localStorage.setItem('industrium-hybrid-detail',hybrid.detail)}catch(err){}notice('Hybrid detail: '+hybrid.detail)};
- $('batterySaver').onclick=()=>{batterySaver=!batterySaver;$('batterySaver').classList.toggle('active',batterySaver);$('batterySaver').textContent='Saver '+(batterySaver?'On':'Off');updateGPU();notice('Battery saver '+(batterySaver?'enabled: reduced render and simulation frequency':'disabled'))};
+ $('batterySaver').onclick=()=>{livePump.invalidate();batterySaver=!batterySaver;$('batterySaver').classList.toggle('active',batterySaver);$('batterySaver').textContent='Saver '+(batterySaver?'On':'Off');updateGPU();notice('Battery saver '+(batterySaver?'enabled: reduced render and simulation frequency':'disabled'))};
  $('environment').onclick=()=>{dynamics.active=!dynamics.active;$('environment').textContent='Dynamics '+(dynamics.active?'On':'Off');$('environment').classList.toggle('active',dynamics.active);notice('Environmental simulation '+(dynamics.active?'enabled':'paused'))};
  $('home').onclick=()=>{if(!scene)return;scene.cameras.main.centerOn(480,350);clampCamera();status()};
  $('followPlayer').onclick=()=>{player.follow=!player.follow;refreshButtons();sound.play('select');notice(player.follow?'Camera follows engineer':'Free camera enabled')};
@@ -394,7 +408,7 @@ function startPhaser(){
    previousUpdate=time;
    worldTime=time;
    updateGPU(time);
-   const frameStart=performanceNow();let simCost=0,renderCost=0;
+   const frameStart=performanceNow(),queuedAsync=asyncSimWork,queuedMeasured=asyncMeasured;asyncSimWork=0;asyncMeasured=0;let simCost=0,renderCost=0;
    const camera=this.cameras.main;
    if(Math.abs(camera.zoom-targetZoom)>.003){camera.setZoom(Phaser.Math.Linear(camera.zoom,targetZoom,Math.min(1,delta*.012)));clampCamera()}
    const cell=buildCell||hoverCell;
@@ -418,11 +432,12 @@ function startPhaser(){
    if(time-lastPlayerDraw>45){if(engineerSprite)engineerSprite.update(time,perfController.name);else player.draw(playerGraphics,time);lastPlayerDraw=time}
    acc=Math.min(acc+Math.min(delta,100),200);
    const cfg=perfController.config(batterySaver),step=cfg.simStep;let count=0;
-   let measured=0;
+   let measured=queuedMeasured;
    const timed=(label,start)=>{if(profiler.active){const ms=performanceNow()-start;profiler.add(label,ms);measured+=ms}};
-   const measure=(label,fn)=>{const t=profiler.active?performanceNow():0;fn();timed(label,t)};
+   const measure=(label,fn)=>{const t=profiler.active?performanceNow():0;const result=fn();timed(label,t);return result};
    const simStart=performanceNow();
-   while(acc>=step&&count<cfg.steps&&performanceNow()-simStart<12){
+   if(speed===1&&terrainSync.enabled&&!document.hidden){liveStep=step;liveFrameMeasure=measure;try{livePump.beginFrame({steps:cfg.steps,budget:12,wall:14,wake:true})}finally{liveFrameMeasure=null}}
+   else{livePump.invalidate();while(acc>=step&&count<cfg.steps&&performanceNow()-simStart<12){
     let started=false,waiting=false;
     for(let s=0;s<speed;s++){
      const t=profiler.active?performanceNow():0;
@@ -433,11 +448,11 @@ function startPhaser(){
      if(performanceNow()-simStart>12)break;
     }
     if(waiting)break;
-   }
-   simCost=performanceNow()-simStart;
+   }}
+   simCost=performanceNow()-simStart+queuedAsync;
    const renderStart=performanceNow();if(time-lastFrame>65){if(world.dirty&&time-lastTerrainAt>cfg.terrainMs){renderTerrain(time);lastTerrainAt=time}if(time-lastMachinesAt>cfg.machineMs){renderMachines(time);lastMachinesAt=time}if(time-lastEffectsAt>cfg.fxMs){renderEffects(time);lastEffectsAt=time}if(time-lastHud>cfg.hudMs){status();if(coreUI?.open&&time-lastCoreRender>4300){coreUI.render();lastCoreRender=time}lastHud=time}drawMiniMap();sound.step({weather:living.getWeather(player.x),machines:factory.machines.length,nearbyKinds:factory.machines.filter(m=>Math.abs(m.x-player.x)<28&&Math.abs(m.y-player.y)<28&&!m.autoHold&&!m.safetyHold).map(m=>m.kind),moving:player.moving,hot:dynamics.heatPeak>150,now:time});lastFrame=time}renderCost=performanceNow()-renderStart;
-   if(profiler.active){profiler.add('Render preparation',renderCost);measured+=renderCost;if(profiler.frame(performanceNow(),performanceNow()-frameStart,measured))showProfile()}
-   perfController.report(performanceNow()-frameStart,simCost,renderCost,time,elapsed);
+   if(profiler.active){profiler.add('Render preparation',renderCost);measured+=renderCost;if(profiler.frame(performanceNow(),performanceNow()-frameStart+queuedAsync,measured))showProfile()}
+   perfController.report(performanceNow()-frameStart+queuedAsync,simCost,renderCost,time,elapsed);
    if(time-autoSaveTime>90000){autoSaveTime=time;if('requestIdleCallback' in window)window.requestIdleCallback(()=>saveEngine(true),{timeout:10000});else saveEngine(true)}
    frameCount++;if(time-perfTime>3000){const fps=Math.round(frameCount*1000/Math.max(1,time-perfTime));const el=$('fps');if(el)el.textContent=fps+' FPS';const d=$('perfDetail'),stats=perfController.stats;if(d)d.textContent=perfController.name+' · '+stats.work.toFixed(1)+' ms/frame · Physics '+stats.simulation.toFixed(1)+' ms · Graphics '+stats.graphics.toFixed(1)+' ms · Hybrid '+hybrid.stats().pressureEvents+' pressure / '+hybrid.stats().heatEvents+' heat';frameCount=0;perfTime=time}
   }

@@ -17,15 +17,22 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  const before=await saved();
  await page.locator('#benchmarkStart').tap();
  assert.equal(await page.locator('#benchmarkStart').textContent(),'Cancel benchmark');assert.equal(await page.locator('#pause').textContent(),'Resume');
- await page.waitForFunction(()=>document.getElementById('benchmarkStart').textContent==='Run matched benchmark',{},{timeout:100000});
+ await page.waitForFunction(()=>document.getElementById('benchmarkStart').textContent==='Run matched benchmark',{},{timeout:180000});
  const status=await page.locator('#benchmarkStatus').textContent(),report=await page.locator('#benchmarkResult').inputValue();console.log(report);
- assert.match(status,/Complete · exact quiet and busy state match/);assert.match(report,/Quiet PASS · Busy PASS/);assert.match(report,/Worker transport completed both samples/);
- assert.equal((report.match(/120 ticks \/ /g)||[]).length,4);
- assert.equal((report.match(/Worker commits 120 · stale 0 · fallback 0/g)||[]).length,2);assert.match(report,/BUSY · 96 machines/);assert.match(report,/QUIET · 4 machines/);
+ assert.match(status,/Complete · exact quiet and busy state match/);assert.match(report,/Quiet PASS · Busy PASS/);assert.match(report,/Worker transport completed all worker samples/);
+ assert.equal((report.match(/120 ticks \/ /g)||[]).length,12);
+ assert.equal((report.match(/Worker commits 120 · stale 0 · fallback 0/g)||[]).length,8);assert.equal((report.match(/Response commits [1-9][0-9]*/g)||[]).length,4);assert.match(report,/MEAN QUIET/);assert.match(report,/MEAN BUSY/);assert.match(report,/BUSY · 96 machines/);assert.match(report,/QUIET · 4 machines/);
  assert(await page.locator('#benchmarkCopy').isEnabled());assert.equal(await page.locator('#workerToggle').textContent(),'Worker Off');
  if(process.env.OUTPUT_DIR){fs.writeFileSync(path.join(process.env.OUTPUT_DIR,'matched-benchmark-report.txt'),report);await page.locator('#benchmarkResult').scrollIntoViewIfNeeded();await page.screenshot({path:path.join(process.env.OUTPUT_DIR,'matched-benchmark-game.png')})}
  const after=await saved();assert.deepEqual(after,before,'Actual factory save unchanged by disposable benchmark');
  await page.locator('#benchmarkStart').tap();await page.locator('#benchmarkStart').tap();await page.waitForFunction(()=>document.getElementById('benchmarkStart').textContent==='Run matched benchmark');assert.match(await page.locator('#benchmarkStatus').textContent(),/Cancelled/);assert.deepEqual(await saved(),before,'Cancellation must preserve actual save');
+ // Exercise the actual live opt-in response pump after the isolated save checks.
+ await page.locator('#workerToggle').tap();assert.equal(await page.locator('#workerToggle').textContent(),'Worker On');
+ await page.locator('#pause').tap();await page.waitForFunction(()=>{const s=document.getElementById('workerStatus').textContent;return /[1-9][0-9]* worker commits/.test(s)&&/[1-9][0-9]* response-driven steps/.test(s)},{},{timeout:20000});
+ await page.locator('#pause').tap();const frozen=await saved();const workerLabel=await page.locator('#workerStatus').textContent();await page.waitForTimeout(400);assert.equal(await page.locator('#workerStatus').textContent(),workerLabel);assert.deepEqual(await saved(),frozen,'No response may mutate paused game');
+ const gameplay=page.locator('details').filter({has:page.locator('summary',{hasText:'Gameplay'})});if(!await gameplay.evaluate(el=>el.open))await gameplay.locator('summary').tap();await page.locator('#speed').tap();assert.match(await page.locator('#workerStatus').textContent(),/Main thread at 2×/);
+ await page.locator('#pause').tap();await page.waitForTimeout(800);await page.locator('#pause').tap();assert.equal((await page.locator('#workerStatus').textContent()).match(/\d+ worker commits/)[0],workerLabel.match(/\d+ worker commits/)[0],'Faster speed must remain synchronous');
+ await page.locator('#speed').tap();await page.locator('#speed').tap();await page.locator('#workerToggle').tap();assert.equal(await page.locator('#workerToggle').textContent(),'Worker Off');console.log('LIVE RESPONSE PUMP PASS: '+workerLabel+'; pause frozen, 2× stays synchronous, opt-in off restored');
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
  console.log('GAME MATCHED BENCHMARK PASS: actual touch UI, worker, exact matched states, repeat cancellation, unchanged save, no overflow or page errors');await ctx.close()
  }finally{await browser.close();server.close()}
