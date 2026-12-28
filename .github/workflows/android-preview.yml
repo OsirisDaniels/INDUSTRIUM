@@ -20,6 +20,7 @@ jobs:
           node tests/alpha038.test.mjs
           node tests/alpha039.test.mjs
           node tests/alpha040.test.mjs
+          node tests/alpha041.test.mjs
       - name: Prepare Android SDK
         shell: bash
         run: |

@@ -4,7 +4,7 @@ import {machineArt,isMachineAnimating} from "./machine-art.js?v=0340";
 const customKinds=Object.keys(machineArt);
 const thermal=new Set(['furnace','kiln','combustor','refinery','distiller']);
 const mining=new Set(['drill','deepdrill','crystaldrill','excavator','oilrig']);
-const transport=new Set(['belt','filter','hopper','pump','condenser','cooler']);
+const transport=new Set(['belt','filter','hopper','pump','condenser','cooler','pipe','pipeoutlet']);
 const energy=new Set(['generator','wind','waterwheel','battery']);
 const groups=['thermal','mining','transport','energy','general'];
 const colors={thermal:0xe98665,mining:0xe3b66b,transport:0x74c9ce,energy:0x89e3b5,general:0xb4b7d5};
@@ -60,9 +60,9 @@ export function createIndustrialSprites(scene,factory){
    const custom=Object.hasOwn(machineArt,m.kind);
    const moving=active&&(!custom||isMachineAnimating(m,power));
    const frame=moving?Math.floor(time/(fast?360:145)+i)%4+(custom?1:0):0;
-   const angle=m.kind==='belt'||m.kind==='pump'?(m.dir&3)*90:0;
-   sp.setFrame((custom?m.kind:typeOf(m.kind))+'-'+frame).setPosition(m.x*4,m.y*4).setAngle(angle).setAlpha(active?.96:.55).setVisible(true);
-   if(m.integrity!=null&&m.integrity<35)sp.setTint(0xff9b86);else sp.clearTint();
+   const angle=m.kind==='belt'||m.kind==='pump'||m.kind==='pipeoutlet'?(m.dir&3)*90:0;
+   sp.setFrame((custom?m.kind:typeOf(m.kind))+'-'+frame).setPosition(m.x*4,m.y*4).setAngle(angle).setScale(m.kind==='pipe'?.5:m.kind==='pipeoutlet'?.7:1).setAlpha(active?.96:.55).setVisible(true);
+   if(m.integrity!=null&&m.integrity<35)sp.setTint(0xff9b86);else if(m.pipePressure>=60)sp.setTint(0xffc275);else sp.clearTint();
   }
   for(const [id,sp] of sprites)if(!alive.has(id)){sp.destroy();sprites.delete(id)}
  }

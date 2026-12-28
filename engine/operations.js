@@ -1,6 +1,6 @@
 // Operations UI is isolated from the Phaser rendering scene.
-import {ROTATABLE_MACHINES} from '../js/factory.js?v=0380';
-import {CATALOG} from '../js/catalog.js?v=080-frontiers-final';
+import {ROTATABLE_MACHINES} from '../js/factory.js?v=0410';
+import {CATALOG} from '../js/catalog.js?v=0410';
 const $=id=>document.getElementById(id);
 const research={drill:['Extraction',30],refining:['Metallurgy',40],energy:['Generation',45],sifting:['Separation',40],logistics:['Logistics',55],survey:['Geology',60],petro:['Petrochemistry',75],grid:['Power grid',65],stability:['Hazard control',90]};
 const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -18,7 +18,7 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
  function updateOverview(){
   if(tab!=='overview'||root.hidden||$('gameSheet').hidden||root.closest('[data-section]').hidden)return;
   const power=factory.power();
-  const groups=new Map([['Safety shutdown',[]],['Insufficient power',[]],['Output blocked',[]],['Buffer full',[]]]);
+  const groups=new Map([['Safety shutdown',[]],['Insufficient power',[]],['Output blocked',[]],['Buffer full',[]],['High pipe pressure',[]],['Pipe burst',[]]]);
   for(const machine of factory.machines){
    const {condition}=factory.diagnose(machine,power);
    groups.get(condition)?.push(machine);
@@ -29,7 +29,8 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
   const faults=[...groups].filter(([,machines])=>machines.length).map(([name,machines])=>
    '<details class="operation faultGroup" data-fault="'+name+'" open><summary>'+name+' · '+machines.length+'</summary>'+
    machines.map(m=>'<button type="button" data-machine-focus="'+m.x+','+m.y+'">'+esc(CATALOG[m.kind]?.title||m.kind)+' · '+m.x+', '+m.y+'</button>').join('')+'</details>').join('');
-  const markup=production+'<p class="metricsLine">'+(count?count+(count===1?' machine needs attention':' machines need attention'):factory.machines.length?'No urgent bottlenecks':'Build a machine to start tracking bottlenecks')+'</p>'+faults;
+  const pipeStats=factory.machines.some(m=>m.kind==='pipe'||m.kind==='pipeoutlet')?'<p class="metricsLine">Pipes: '+factory.pipeDelivered+' water delivered · '+factory.pipeBursts+' bursts</p>':'';
+  const markup=production+pipeStats+'<p class="metricsLine">'+(count?count+(count===1?' machine needs attention':' machines need attention'):factory.machines.length?'No urgent bottlenecks':'Build a machine to start tracking bottlenecks')+'</p>'+faults;
   if(markup===lastOverviewMarkup)return;
   const sections=new Map(Array.from(root.querySelectorAll('[data-fault]'),el=>[el.dataset.fault,el.open]));
   const focus=document.activeElement?.dataset.machineFocus;
@@ -59,6 +60,7 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
   const inventory=Object.entries(m.inventory).filter(([,count])=>count>0).map(([key,count])=>key.replaceAll('_',' ')+' '+count).join(', ');
   const parts=['Health '+(m.integrity??100)+'%',info.demand?info.demand+' power required':'No power required'];
   if(m.capacity)parts.push('Buffer '+info.used+'/'+m.capacity+(inventory?' ('+inventory+')':''));
+  if(info.pipeCapacity)parts.push('Water '+info.pipeWater+'/'+info.pipeCapacity+' · Pressure '+info.pipePressure+'/100');
   if(info.route)parts.push(info.route.label+' '+info.route.x+', '+info.route.y);
   if(info.lastAction!==info.condition&&info.lastAction!=='Ready')parts.push('Last cycle: '+info.lastAction);
   if(label.textContent!==info.condition)label.textContent=info.condition;
@@ -100,7 +102,8 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
    const m=selection();
    root.innerHTML=m?card((CATALOG[m.kind]?.title||m.kind)+' · '+m.x+','+m.y,'','Repair machine','repair')+
     '<div class="operation"><strong id="machineCondition"></strong><small id="machineReadout"></small></div>'+
-    (ROTATABLE_MACHINES.has(m.kind)?card('Orientation','Turn directional machines clockwise','Rotate','rotate'):''):
+    (ROTATABLE_MACHINES.has(m.kind)?card('Orientation','Turn directional machines clockwise','Rotate','rotate'):'')+
+    (m.kind==='pump'?card('Pump isolation',m.pumpClosed?'Pump stopped; line can depressurize.':'Pause pump before building or repairing a pipe network.',m.pumpClosed?'Resume pump':'Pause pump','pumpToggle'):''):
     card('Inspect a machine','Select Inspect and tap a machine on the map','','');
    updateInspector();
   }
@@ -116,6 +119,7 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
    if(action==='sell')msg='Inventory sold for $'+factory.sell();
    if(action==='auto'){factory.autoSell=!factory.autoSell;msg='Auto-sell '+(factory.autoSell?'on':'off')}
    if(action==='repair')msg=selected?factory.repair(selected):'Select a machine first';
+   if(action==='pumpToggle'&&selection()?.kind==='pump'){selected.pumpClosed=!selected.pumpClosed;msg=selected.pumpClosed?'Pump paused':'Pump resumed'}
    if(action==='rotate')msg=factory.rotateMachine(selection())?'Rotated':'Machine cannot rotate';
    notice(msg);status();render();save();if(action==='plan')root.querySelector('.productionPlan')?.scrollIntoView({block:'start'});
   });

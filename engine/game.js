@@ -1,27 +1,27 @@
 import {createTerrainSync} from './terrain-sync.js?v=0400';
-import {createSimulationCycle} from './simulation-cycle.js?v=0400';
+import {createSimulationCycle} from './simulation-cycle.js?v=0410';
 import {createProfiler} from './profiler.js?v=0390';
 import {decodeFactorySave} from './save-transfer.js?v=0350';
 import {createEngineerSprite} from './engineer-sprite.js?v=0280';
-import {createIndustrialSprites} from './sprites.js?v=0340';
+import {createIndustrialSprites} from './sprites.js?v=0410';
 import {createStructures} from './structures.js?v=0250';
 import {createHybrid} from './hybrid.js?v=0280';
 import {Autonomy} from './autonomy.js?v=0233';
 import {createPlayer} from './player.js?v=0290';
 import {LivingWorld} from './living.js?v=0231';
 import {Intelligence} from './intelligence.js?v=0233';
-import {createCore} from './core.js?v=0380';
+import {createCore} from './core.js?v=0410';
 import {createCoreUI} from './core-ui.js?v=0380';
 import {createPerformance} from './performance.js?v=0290';
 import {createSound} from './sound.js?v=0231';
-import {paintTerrain,drawMachines,drawAtmosphere,drawPlacement,drawMachineRoute} from './visuals.js?v=0310';
-import {createGameShell} from './shell.js?v=0320';
+import {paintTerrain,drawMachines,drawPipeLinks,drawAtmosphere,drawPlacement,drawMachineRoute} from './visuals.js?v=0410';
+import {createGameShell} from './shell.js?v=0410';
 import {createMigration} from './migration.js?v=0250';
 import {Dynamics} from './dynamics.js?v=0120';
-import {createOperations} from './operations.js?v=0380';
+import {createOperations} from './operations.js?v=0410';
 import {World,W,H,T,COLORS,REGIONS} from '../js/world.js?v=0242';
-import {Factory,PRICES,DEMAND,ROTATABLE_MACHINES,COLORS as MACHINE_COLORS} from '../js/factory.js?v=0380';
-import {CATALOG,unlocked,unlockHint} from '../js/catalog.js?v=080-frontiers-final';
+import {Factory,PRICES,DEMAND,ROTATABLE_MACHINES,COLORS as MACHINE_COLORS} from '../js/factory.js?v=0410';
+import {CATALOG,unlocked,unlockHint} from '../js/catalog.js?v=0410';
 
 // Phaser owns the game scene, graphics texture, camera, pointer input and update loop.
 // INDUSTRIUM's deterministic cellular physics and factory rules are kept as game systems.
@@ -36,7 +36,7 @@ try{structures.enabled=localStorage.getItem('industrium-structures')!=='off'}cat
 try{hybrid.enabled=localStorage.getItem('industrium-hybrid')!=='off';hybrid.detail=localStorage.getItem('industrium-hybrid-detail')||'auto'}catch(e){}
 try{sound.setEnabled(localStorage.getItem('industrium-sound')!=='off');sound.setVolume(Number(localStorage.getItem('industrium-volume')??35)/100);sound.setAmbience(localStorage.getItem('industrium-ambience')!=='off')}catch(e){}
 const WIDTH=960,HEIGHT=640,SCALE=4;
-let lastRouteKey='',lastPreviewKey='',lastPreviewText='',lastTerrainAt=0,lastMachinesAt=0,lastEffectsAt=0,hoverCell=null,targetZoom=1.4,worldTime=0,previewReason=null,previewGraphics,ambienceGraphics,miniOpen=false,lastMini=0,lastHud=0,previousUpdate=0;let engineerSprite=null,industrialSprites=null,spriteMode=true,shell,migration,operations,hybridGraphics,structureGraphics,fxGraphics,fxClock=0,frameCount=0,perfTime=0,autoSaveTime=0,showEffects=true,showGrid=false,batterySaver=false;let game,scene,texture,terrain,buildGraphics,overlayGraphics,mode='pan',material=-1,building='drill',brush=3,paused=false,speed=1,buildCell=null,buildDirection=0,lastFrame=0,acc=0;
+let lastRouteKey='',lastPreviewKey='',lastPreviewText='',lastTerrainAt=0,lastMachinesAt=0,lastEffectsAt=0,hoverCell=null,targetZoom=1.4,worldTime=0,previewReason=null,previewGraphics,ambienceGraphics,miniOpen=false,lastMini=0,lastHud=0,previousUpdate=0;let engineerSprite=null,industrialSprites=null,spriteMode=true,shell,migration,operations,hybridGraphics,structureGraphics,fxGraphics,fxClock=0,frameCount=0,perfTime=0,autoSaveTime=0,showEffects=true,showGrid=false,batterySaver=false;let game,scene,texture,terrain,buildGraphics,pipeGraphics,overlayGraphics,mode='pan',material=-1,building='drill',brush=3,paused=false,speed=1,buildCell=null,buildDirection=0,lastFrame=0,acc=0;
 try{spriteMode=localStorage.getItem('industrium-sprites')!=='off'}catch(e){}
 let noticeTimer;
 const notice=s=>{
@@ -47,11 +47,11 @@ const notice=s=>{
 };
 const materialNames=[['Sand',T.SAND],['Water',T.WATER],['Stone',T.STONE],['Ore',T.ORE],['Fire',T.FIRE],['Metal',T.METAL],['Steam',T.STEAM],['Wet Sand',T.WET_SAND],['Gold',T.GOLD],['Residue',T.RESIDUE],['Ash',T.BURNT_RESIDUE],['Ice',T.ICE],['Lava',T.LAVA],['Glass',T.GLASS],['Sandsoil',T.SANDSOIL],['Silt',T.SILT],['Oil',T.OIL],['Crystal',T.CRYSTAL],['Basalt',T.BASALT],['Acid',T.ACID],['Vapour',T.VAPOUR],['Snow',T.SNOW],['Artefact',T.ARTIFACT],['Obsidian',T.OBSIDIAN],['Fuel',T.FUEL],['Erase',T.AIR],['Dig',-1]];
 const restrictedMaterials=new Set([T.ORE,T.GOLD,T.WET_SAND,T.RESIDUE,T.BURNT_RESIDUE,T.OIL,T.CRYSTAL,T.FUEL,T.ARTIFACT]);
-const buildNames=['generator','drill','collector','furnace','solar','wind','storage','belt','pump','mixer','sifter','oilrig','distiller','combustor','battery','crystaldrill','surveyor','stabilizer','crusher','warehouse','deepdrill','refinery','hopper','kiln','press','filter','cooler','excavator','condenser','waterwheel'];
+const buildNames=['generator','drill','collector','furnace','solar','wind','storage','belt','pump','pipe','pipeoutlet','mixer','sifter','oilrig','distiller','combustor','battery','crystaldrill','surveyor','stabilizer','crusher','warehouse','deepdrill','refinery','hopper','kiln','press','filter','cooler','excavator','condenser','waterwheel'];
 const performanceNow=()=>performance.now(),profiler=createProfiler(),terrainSync=createTerrainSync();
 const cycle=createSimulationCycle({dynamics,hybrid,structures,factory,autonomy,living,intelligence,core,hooks:{
  automation:()=>sound.play('automation'),production:()=>operations?.recordProduction(),
- delivery:()=>{saveEngine(true);operations?.render();coreUI?.render()},
+ delivery:()=>{saveEngine(true);operations?.render();coreUI?.render()},pipeBurst:()=>saveEngine(true),
  event:msg=>{notice(msg);if(/damage|lost|overheat|warning|failure/i.test(msg))sound.play('warning')}
 }});
 let profileTick=0,profileWorkerStats=null,profileMode='';
@@ -222,7 +222,7 @@ function drawMiniMap(force=false){
  const camera=scene.cameras.main,left=Math.max(0,camera.scrollX/SCALE),top=Math.max(0,camera.scrollY/SCALE),ww=Math.min(W,camera.width/camera.zoom/SCALE),hh=Math.min(H,camera.height/camera.zoom/SCALE);
  ctx.strokeStyle='#8ef4cf';ctx.lineWidth=1.4;ctx.strokeRect(left+.5,top+.5,ww,hh);
 }
-function renderMachines(time=0){if(spriteMode&&industrialSprites){buildGraphics?.setVisible(false);industrialSprites.draw(time,scene?.cameras.main,perfController.name);return}buildGraphics?.setVisible(true);const cam=scene?.cameras.main,view=cam?{left:cam.scrollX/SCALE,top:cam.scrollY/SCALE,right:(cam.scrollX+cam.width/cam.zoom)/SCALE,bottom:(cam.scrollY+cam.height/cam.zoom)/SCALE}:null;drawMachines(buildGraphics,factory,time,view,perfController.name)}
+function renderMachines(time=0){drawPipeLinks(pipeGraphics,factory,scene?.cameras.main);if(spriteMode&&industrialSprites){buildGraphics?.setVisible(false);industrialSprites.draw(time,scene?.cameras.main,perfController.name);return}buildGraphics?.setVisible(true);const cam=scene?.cameras.main,view=cam?{left:cam.scrollX/SCALE,top:cam.scrollY/SCALE,right:(cam.scrollX+cam.width/cam.zoom)/SCALE,bottom:(cam.scrollY+cam.height/cam.zoom)/SCALE}:null;drawMachines(buildGraphics,factory,time,view,perfController.name)}
 function renderEffects(time){drawAtmosphere(fxGraphics,world,time,showEffects,showGrid,scene?.cameras.main.zoom||1,factory.weather?living.weather:[]);if(hybridGraphics){if(showEffects&&hybrid.enabled)hybrid.draw(hybridGraphics,time,hybrid.detail==='auto'?perfController.name:hybrid.detail,factory.weather?living.weather:[],scene?.cameras.main);else hybridGraphics.clear()}if(structureGraphics){if(showEffects&&structures.enabled)structures.draw(structureGraphics,scene?.cameras.main,hybrid.detail);else structureGraphics.clear()}if(ambienceGraphics)ambienceGraphics.clear()}
 function worldPoint(pointer){const p=scene.cameras.main.getWorldPoint(pointer.x,pointer.y);return{x:Math.floor(p.x/SCALE),y:Math.floor(p.y/SCALE)}}
 function refreshBuildControls(){
@@ -253,6 +253,7 @@ function interact(pointer){
  if(mode==='walk'){player.walkTo(p.x);sound.play('select');return}
  if(mode==='inspect'){sound.play('inspect');const m=factory.machines.find(m=>m.x===p.x&&m.y===p.y)||factory.machineAt(p.x,p.y);operations?.inspect(m);if(m){coreUI?.hide();shell?.openSheet('industry',true)}updateMachineInspector();notice(m?(CATALOG[m.kind]?.title||m.kind)+' · '+(m.lastAction||'Ready')+' · Health '+(m.integrity??100)+'%':world.region(p.x).title+' · material '+world.at(p.x,p.y));return}
  if(mode==='build'){
+  if(['pipe','pipeoutlet'].includes(building))Object.assign(p,factory.snapPipeCell(p.x,p.y));
   if(pointer.wasTouch){buildCell=p;refreshBuildControls()}
   else placeBuilding(p);
  }
@@ -266,7 +267,7 @@ function startPhaser(){
    const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;
    texture=this.textures.addCanvas('planet-terrain',canvas);
    terrain=this.add.image(0,0,'planet-terrain').setOrigin(0,0).setScale(SCALE).setDepth(0);
-   buildGraphics=this.add.graphics().setDepth(5);
+   pipeGraphics=this.add.graphics().setDepth(4);buildGraphics=this.add.graphics().setDepth(5);
    industrialSprites=createIndustrialSprites(this,factory);
    overlayGraphics=this.add.graphics().setDepth(10);
    previewGraphics=this.add.graphics().setDepth(9);

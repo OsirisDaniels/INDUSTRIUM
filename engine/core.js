@@ -1,11 +1,11 @@
 // Alpha 0.20: local deterministic factory intelligence. No network or external AI.
-import {DEMAND} from '../js/factory.js?v=0380';
+import {DEMAND} from '../js/factory.js?v=0410';
 const title=s=>s.charAt(0).toUpperCase()+s.slice(1);
 export function createCore(factory,dynamics,living,intelligence){
  let lastCycle=-1,cached=[],samples=[];
  const powerKinds=new Set(['generator','solar','wind','waterwheel','combustor','battery']);
  const mineKinds=new Set(['drill','deepdrill','oilrig','crystaldrill','collector','excavator']);
- const routes=new Set(['belt','filter','hopper','storage','warehouse','pump']);
+ const routes=new Set(['belt','filter','hopper','storage','warehouse','pump','pipe','pipeoutlet']);
  function observe(){if(samples.length&&factory.cycle-samples.at(-1).cycle<20)return;const p=factory.power();samples.push({cycle:factory.cycle,mined:factory.mined,refined:factory.refined,automated:factory.automated,credits:factory.credits,power:p.production,use:p.use});if(samples.length>12)samples.shift()}
  function estimate(key){if(samples.length<2)return 0;const a=samples[0],b=samples.at(-1),period=Math.max(1,b.cycle-a.cycle);return Math.max(0,Math.round((b[key]-a[key])/period*100))}
  function reset(){lastCycle=-1;cached=[];samples=[]}
@@ -18,6 +18,8 @@ export function createCore(factory,dynamics,living,intelligence){
   if(p.production>p.use*2&&p.use>0)add(1,'Unused power capacity','Your generators produce considerably more energy than your factory uses.','Expand production before investing in more generators.');
   for(const m of machines){
    const name=title(m.kind)+' ('+m.x+', '+m.y+')',action=m.lastAction||'';
+   if(m.pipeBurst)add(3,name+' burst','Stored water can leak into the terrain.','Clear the outlet, then inspect and repair the pipe.',m);
+   else if(m.pipePressure>=60)add(3,name+' high pressure','Backpressure '+m.pipePressure+'/100.','Open a blocked outlet or pause the supply pump to depressurize.',m);
    if(m.safetyHold)add(3,name+' safety shutdown','High temperatures have stopped this machine to prevent further damage.','Inspect cooling and nearby heat sources.',m);
    if((m.integrity??100)<40)add(3,name+' critical condition','Integrity '+Math.round(m.integrity)+'%. Failure risk is elevated.','Inspect and repair the machine.',m);
    else if((m.wear||0)>=65)add(2,name+' maintenance due','Wear '+Math.round(m.wear)+'%. Servicing can restore reliability.','Inspect and service the machine.',m);
