@@ -1,3 +1,5 @@
+import {createTerrainSync} from './terrain-sync.js?v=0400';
+import {createSimulationCycle} from './simulation-cycle.js?v=0400';
 import {createProfiler} from './profiler.js?v=0390';
 import {decodeFactorySave} from './save-transfer.js?v=0350';
 import {createEngineerSprite} from './engineer-sprite.js?v=0280';
@@ -34,7 +36,7 @@ try{structures.enabled=localStorage.getItem('industrium-structures')!=='off'}cat
 try{hybrid.enabled=localStorage.getItem('industrium-hybrid')!=='off';hybrid.detail=localStorage.getItem('industrium-hybrid-detail')||'auto'}catch(e){}
 try{sound.setEnabled(localStorage.getItem('industrium-sound')!=='off');sound.setVolume(Number(localStorage.getItem('industrium-volume')??35)/100);sound.setAmbience(localStorage.getItem('industrium-ambience')!=='off')}catch(e){}
 const WIDTH=960,HEIGHT=640,SCALE=4;
-let lastRouteKey='',lastPreviewKey='',lastPreviewText='',lastTerrainAt=0,lastMachinesAt=0,lastEffectsAt=0,hoverCell=null,targetZoom=1.4,worldTime=0,previewReason=null,previewGraphics,ambienceGraphics,miniOpen=false,lastMini=0,lastHud=0,previousUpdate=0;let engineerSprite=null,industrialSprites=null,spriteMode=true,shell,migration,operations,hybridGraphics,structureGraphics,fxGraphics,fxClock=0,frameCount=0,perfTime=0,autoSaveTime=0,showEffects=true,showGrid=false,batterySaver=false;let game,scene,texture,terrain,buildGraphics,overlayGraphics,mode='pan',material=-1,building='drill',brush=3,paused=false,speed=1,buildCell=null,buildDirection=0,lastFrame=0,acc=0,ops=0;
+let lastRouteKey='',lastPreviewKey='',lastPreviewText='',lastTerrainAt=0,lastMachinesAt=0,lastEffectsAt=0,hoverCell=null,targetZoom=1.4,worldTime=0,previewReason=null,previewGraphics,ambienceGraphics,miniOpen=false,lastMini=0,lastHud=0,previousUpdate=0;let engineerSprite=null,industrialSprites=null,spriteMode=true,shell,migration,operations,hybridGraphics,structureGraphics,fxGraphics,fxClock=0,frameCount=0,perfTime=0,autoSaveTime=0,showEffects=true,showGrid=false,batterySaver=false;let game,scene,texture,terrain,buildGraphics,overlayGraphics,mode='pan',material=-1,building='drill',brush=3,paused=false,speed=1,buildCell=null,buildDirection=0,lastFrame=0,acc=0;
 try{spriteMode=localStorage.getItem('industrium-sprites')!=='off'}catch(e){}
 let noticeTimer;
 const notice=s=>{
@@ -46,14 +48,29 @@ const notice=s=>{
 const materialNames=[['Sand',T.SAND],['Water',T.WATER],['Stone',T.STONE],['Ore',T.ORE],['Fire',T.FIRE],['Metal',T.METAL],['Steam',T.STEAM],['Wet Sand',T.WET_SAND],['Gold',T.GOLD],['Residue',T.RESIDUE],['Ash',T.BURNT_RESIDUE],['Ice',T.ICE],['Lava',T.LAVA],['Glass',T.GLASS],['Sandsoil',T.SANDSOIL],['Silt',T.SILT],['Oil',T.OIL],['Crystal',T.CRYSTAL],['Basalt',T.BASALT],['Acid',T.ACID],['Vapour',T.VAPOUR],['Snow',T.SNOW],['Artefact',T.ARTIFACT],['Obsidian',T.OBSIDIAN],['Fuel',T.FUEL],['Erase',T.AIR],['Dig',-1]];
 const restrictedMaterials=new Set([T.ORE,T.GOLD,T.WET_SAND,T.RESIDUE,T.BURNT_RESIDUE,T.OIL,T.CRYSTAL,T.FUEL,T.ARTIFACT]);
 const buildNames=['generator','drill','collector','furnace','solar','wind','storage','belt','pump','mixer','sifter','oilrig','distiller','combustor','battery','crystaldrill','surveyor','stabilizer','crusher','warehouse','deepdrill','refinery','hopper','kiln','press','filter','cooler','excavator','condenser','waterwheel'];
-const performanceNow=()=>performance.now(),profiler=createProfiler();
+const performanceNow=()=>performance.now(),profiler=createProfiler(),terrainSync=createTerrainSync();
+const cycle=createSimulationCycle({dynamics,hybrid,structures,factory,autonomy,living,intelligence,core,hooks:{
+ automation:()=>sound.play('automation'),production:()=>operations?.recordProduction(),
+ delivery:()=>{saveEngine(true);operations?.render();coreUI?.render()},
+ event:msg=>{notice(msg);if(/damage|lost|overheat|warning|failure/i.test(msg))sound.play('warning')}
+}});
+let profileTick=0,profileWorkerStats=null,profileMode='';
+function syncWorkerUI(){
+ const s=terrainSync.stats,b=$('workerToggle');
+ b.textContent=s.enabled?'Worker On':'Worker Off';b.classList.toggle('active',s.enabled);b.setAttribute('aria-pressed',String(s.enabled));
+ const description=s.error?'Fallback: '+s.error:s.enabled?(speed===1?'Experimental worker · 1×':'Main thread at '+speed+'× speed'):'Main-thread engine';
+ const text=description+' · '+s.commits+' worker commits · '+s.stale+' stale replays · '+s.fallbacks+' error fallbacks';
+ if($('workerStatus').textContent!==text)$('workerStatus').textContent=text;
+}
+function invalidateTerrain(){terrainSync.cancel();syncWorkerUI()}
+function resetTerrainProfile(){invalidateTerrain();stopProfile('Stopped when factory changed')}
 function showProfile(message='Recording complete'){
- const r=profiler.result();$('profileStart').textContent='Record 10 seconds';
- $('profileResult').textContent=message+' · '+r.frames+' frame intervals\n'+r.fps+' FPS average · '+r.p95+' ms p95 · '+r.over33+' frames over 33 ms\n'+r.stages.map(s=>s.label+': '+s.ms+' ms ('+s.share+'%)').join('\n')+'\nCPU update timings only; GPU work is not separately measured.';
+ const r=profiler.result(),w=terrainSync.stats,base=profileWorkerStats||w;$('profileStart').textContent='Record 10 seconds';
+ $('profileResult').textContent=message+' · '+r.frames+' frame intervals\n'+r.fps+' FPS average · '+r.p95+' ms p95 · '+r.over33+' frames over 33 ms\n'+r.stages.map(s=>s.label+': '+s.ms+' ms ('+s.share+'%)').join('\n')+'\nTerrain ticks: '+Math.max(0,world.tick-profileTick)+' · '+Math.max(0,w.commits-base.commits)+' worker commits · '+Math.max(0,w.stale-base.stale)+' stale replays\nMode: '+profileMode+' → '+(w.enabled&&speed===1?'Worker':'Main thread')+'\nCPU update timings only; worker compute and GPU work are not separately measured.';
 }
 function stopProfile(message){if(profiler.active){profiler.stop();showProfile(message)}}
-function profileStart(){if(profiler.active){stopProfile('Stopped early');return}if(paused){notice('Resume the factory to record performance');return}profiler.start();$('profileStart').textContent='Stop recording';$('profileResult').textContent='Recording for 10 seconds. Keep playing, or leave this panel open.'}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopProfile('Stopped when app was hidden')});
+function profileStart(){if(profiler.active){stopProfile('Stopped early');return}if(paused){notice('Resume the factory to record performance');return}profileTick=world.tick;profileWorkerStats=terrainSync.stats;profileMode=terrainSync.enabled&&speed===1?'Worker':'Main thread';profiler.start();$('profileStart').textContent='Stop recording';$('profileResult').textContent='Recording for 10 seconds. Keep playing, or leave this panel open.'}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){invalidateTerrain();stopProfile('Stopped when app was hidden')}});
 const valid=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
 function status(){
  const p=factory.power(),c=scene?.cameras.main,x=c?Math.max(0,Math.min(W-1,Math.floor(c.midPoint.x/SCALE))):0;
@@ -67,7 +84,7 @@ function status(){
  $('power').classList.toggle('warning',p.production<p.use);
  $('worldTime').textContent='CYCLE '+Math.max(1,Math.floor(world.tick/900)+1);
  $('playerTitle').textContent=player.style.toUpperCase()+' 01';$('playerStatus').textContent='HP '+Math.round(player.health)+' · Energy '+Math.round(player.stamina);
- updateMachineInspector();
+ updateMachineInspector();syncWorkerUI();
  operations?.updateOverview();operations?.updateEconomy();
 }
 function updateMachineInspector(){
@@ -101,6 +118,7 @@ function refreshButtons(){
 }
 function makeTools(){
  $('profileStart').onclick=profileStart;
+ $('workerToggle').onclick=()=>{stopProfile('Stopped when engine mode changed');terrainSync.enable(!terrainSync.enabled);syncWorkerUI();notice(terrainSync.enabled?'Experimental terrain worker enabled at 1× speed':'Standard engine enabled')};syncWorkerUI();
  const mat=$('materials'),machines=$('factoryTools');
  for(const [name,id] of materialNames){if(id===-1)continue;const b=document.createElement('button');b.textContent=name;b.dataset.material=id;b.dataset.restricted=restrictedMaterials.has(id)?'1':'0';if(id>=0&&COLORS[id]){const color=COLORS[id];b.style.borderLeft='4px solid rgb('+color.join(',')+')'}b.onclick=()=>{if(!factory.creative&&id!==-1){notice('Career Mode: free material spawning is locked. Use Excavate or switch to Creative.');sound.play('error');return}material=id;mode='paint';refreshButtons();sound.play('select');notice(name+' tool selected')};mat.append(b)}
  for(const kind of buildNames){const b=document.createElement('button');const title=document.createElement('strong'),price=document.createElement('small');title.textContent=CATALOG[kind]?.title||kind;price.textContent='$'+PRICES[kind];b.append(title,price);b.dataset.machine=kind;b.onclick=()=>{if(!unlocked(kind,factory)){notice((CATALOG[kind]?.title||kind)+' locked: '+unlockHint(kind));shell?.refreshCatalog();return}building=kind;buildCell=null;buildDirection=0;mode='build';refreshButtons();sound.play('select');notice('Touch the world to preview '+(CATALOG[kind]?.title||kind))};machines.append(b)}
@@ -108,8 +126,8 @@ function makeTools(){
  $('buildConfirm').onclick=()=>{if(mode==='build'&&buildCell)placeBuilding(buildCell)};
  $('buildRotate').onclick=()=>{buildDirection=(buildDirection+1)%4;refreshBuildControls()};
  $('buildCancel').onclick=()=>{buildCell=null;hoverCell=null;refreshBuildControls()};
- $('pause').onclick=()=>{paused=!paused;sound.play(paused?'pause':'resume');refreshButtons()};
- $('speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;sound.play('click');refreshButtons()};
+ $('pause').onclick=()=>{paused=!paused;if(paused)invalidateTerrain();sound.play(paused?'pause':'resume');refreshButtons()};
+ $('speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;invalidateTerrain();sound.play('click');refreshButtons()};
  $('effects').onclick=()=>{showEffects=!showEffects;$('effects').classList.toggle('active',showEffects);$('effects').textContent='Effects '+(showEffects?'On':'Off');if(!showEffects){fxGraphics?.clear();hybridGraphics?.clear();structureGraphics?.clear()}};
  $('grid').onclick=()=>{showGrid=!showGrid;$('grid').classList.toggle('active',showGrid);$('grid').textContent='Grid '+(showGrid?'On':'Off')};
  $('soundToggle').textContent=sound.enabled?'Sound On':'Sound Off';$('soundToggle').classList.toggle('active',sound.enabled);$('soundVolume').value=Math.round(sound.volume*100);
@@ -121,7 +139,7 @@ function makeTools(){
  $('performanceMode').value=perfController.mode;
  $('performanceMode').onchange=e=>{perfController.setMode(e.target.value);try{localStorage.setItem('industrium-performance',perfController.mode)}catch(err){}notice('Performance profile: '+perfController.mode)};
  $('chunkToggle').textContent=world.chunked?'Chunks On':'Chunks Off';$('chunkToggle').classList.toggle('active',world.chunked);
- $('chunkToggle').onclick=()=>{world.chunked=!world.chunked;world.chunkEpoch=-1;$('chunkToggle').textContent=world.chunked?'Chunks On':'Chunks Off';$('chunkToggle').classList.toggle('active',world.chunked);try{localStorage.setItem('industrium-chunks',world.chunked?'on':'off')}catch(e){}notice('Chunk acceleration '+(world.chunked?'enabled':'disabled'))};
+ $('chunkToggle').onclick=()=>{invalidateTerrain();world.chunked=!world.chunked;world.chunkEpoch=-1;$('chunkToggle').textContent=world.chunked?'Chunks On':'Chunks Off';$('chunkToggle').classList.toggle('active',world.chunked);try{localStorage.setItem('industrium-chunks',world.chunked?'on':'off')}catch(e){}notice('Chunk acceleration '+(world.chunked?'enabled':'disabled'))};
  $('spriteToggle').textContent=spriteMode?'Sprites On':'Sprites Off';$('spriteToggle').classList.toggle('active',spriteMode);
  $('spriteToggle').onclick=()=>{spriteMode=!spriteMode;$('spriteToggle').textContent=spriteMode?'Sprites On':'Sprites Off';$('spriteToggle').classList.toggle('active',spriteMode);buildGraphics?.setVisible(!spriteMode);if(!spriteMode)industrialSprites?.destroy();else renderMachines(worldTime);try{localStorage.setItem('industrium-sprites',spriteMode?'on':'off')}catch(e){}notice('Animated machine sprites '+(spriteMode?'enabled':'disabled'))};
  $('structureToggle').textContent=structures.enabled?'Structures On':'Structures Off';$('structureToggle').classList.toggle('active',structures.enabled);
@@ -191,9 +209,9 @@ function refreshLoadedFactory(){
 function setZoom(mult){if(!scene)return;targetZoom=Phaser.Math.Clamp(targetZoom*mult,.65,4.5);status()}
 function clampCamera(){if(!scene)return;const c=scene.cameras.main,visW=c.width/c.zoom,visH=c.height/c.zoom;if(visW>=WIDTH)c.centerOn(WIDTH/2,c.midPoint.y);if(visH>=HEIGHT)c.centerOn(c.midPoint.x,HEIGHT/2);c.setScroll(Phaser.Math.Clamp(c.scrollX,0,Math.max(0,WIDTH-visW)),Phaser.Math.Clamp(c.scrollY,0,Math.max(0,HEIGHT-visH)))}
 function saveEngine(silent=false){try{if(!silent)sound.play('save');localStorage.setItem(KEY,JSON.stringify({grid:Array.from(world.grid),seed:world.seed,factory:factory.serialize(),environment:dynamics.snapshot(),living:living.snapshot(),intelligence:intelligence.snapshot(),autonomy:autonomy.snapshot(),player:player.snapshot(),structures:structures.snapshot(),savedAt:Date.now()}));if(!silent)notice('Factory saved');return true}catch(e){notice('Save failed: '+e.message);return false}}
-function newWorld(seed){buildCell=null;refreshBuildControls();const creative=factory.creative,weather=factory.weather;world.generate(seed);factory.load({creative,weather});operations?.resetOverview();dynamics.reset();living.reset();intelligence.reset();autonomy.reset();player.spawn();core.reset();hybrid.reset();structures.reset();world.dirty=true;saveEngine(true);renderTerrain();renderMachines();status();operations?.render();migration?.render();coreUI?.render();shell?.refreshCatalog();shell?.updateMenu();notice('New planet ready · Seed '+world.seed)}
+function newWorld(seed){resetTerrainProfile();buildCell=null;refreshBuildControls();const creative=factory.creative,weather=factory.weather;world.generate(seed);factory.load({creative,weather});operations?.resetOverview();dynamics.reset();living.reset();intelligence.reset();autonomy.reset();player.spawn();core.reset();hybrid.reset();structures.reset();world.dirty=true;saveEngine(true);renderTerrain();renderMachines();status();operations?.render();migration?.render();coreUI?.render();shell?.refreshCatalog();shell?.updateMenu();notice('New planet ready · Seed '+world.seed)}
 function travel(x,y){if(!scene)return;scene.cameras.main.centerOn(x*SCALE,y*SCALE);clampCamera();status()}
-function loadEngine(){try{const s=JSON.parse(localStorage.getItem(KEY));if(!s||!world.import(s.grid))return false;buildCell=null;refreshBuildControls();world.seed=s.seed||0;factory.load(s.factory||{});operations?.resetOverview();dynamics.restore(s.environment);living.restore(s.living);intelligence.restore(s.intelligence);autonomy.restore(s.autonomy);player.restore(s.player);core.reset();hybrid.reset();structures.restore(s.structures);return true}catch(e){return false}}
+function loadEngine(){resetTerrainProfile();try{const s=JSON.parse(localStorage.getItem(KEY));if(!s||!world.import(s.grid))return false;buildCell=null;refreshBuildControls();world.seed=s.seed||0;factory.load(s.factory||{});operations?.resetOverview();dynamics.restore(s.environment);living.restore(s.living);intelligence.restore(s.intelligence);autonomy.restore(s.autonomy);player.restore(s.player);core.reset();hybrid.reset();structures.restore(s.structures);return true}catch(e){return false}}
 function renderTerrain(time=worldTime){paintTerrain(texture,world,time,!batterySaver)}
 function drawMiniMap(force=false){
  if(!miniOpen||!scene||!texture||(!force&&worldTime-lastMini<800))return;lastMini=worldTime;
@@ -374,24 +392,19 @@ function startPhaser(){
    const cfg=perfController.config(batterySaver),step=cfg.simStep;let count=0;
    let measured=0;
    const timed=(label,start)=>{if(profiler.active){const ms=performanceNow()-start;profiler.add(label,ms);measured+=ms}};
+   const measure=(label,fn)=>{const t=profiler.active?performanceNow():0;fn();timed(label,t)};
    const simStart=performanceNow();
    while(acc>=step&&count<cfg.steps&&performanceNow()-simStart<12){
-    acc-=step;count++;
+    let started=false,waiting=false;
     for(let s=0;s<speed;s++){
-     let t=profiler.active?performanceNow():0;world.simulate();timed('Terrain physics',t);
-     t=profiler.active?performanceNow():0;dynamics.step();timed('Environmental physics',t);
-     if((ops&1)===0){t=profiler.active?performanceNow():0;hybrid.step();timed('Hybrid physics',t)}
-     if(ops%3===0){t=profiler.active?performanceNow():0;structures.step();timed('Structural physics',t)}
-     if(++ops%6===0){
-      t=profiler.active?performanceNow():0;
-      const actions=autonomy.actions;autonomy.step();if(autonomy.actions>actions)sound.play('automation');
-      const deliveries=factory.supplyDelivered;factory.operate();if(factory.supplyDelivered>deliveries){saveEngine(true);operations?.render();coreUI?.render()}
-      operations?.recordProduction();living.step();intelligence.step();core.observe();core.refresh();
-      if(factory.pendingEvents.length){const msg=factory.pendingEvents.shift();notice(msg);if(/damage|lost|overheat|warning|failure/i.test(msg))sound.play('warning')}
-      timed('Factory + CORE',t);
-     }
+     const t=profiler.active?performanceNow():0;
+     const outcome=terrainSync.advance(world,speed===1&&!document.hidden);timed('Terrain physics',t);
+     if(outcome==='waiting'){waiting=true;break}
+     if(!started){acc-=step;count++;started=true}
+     cycle.finish(measure);
      if(performanceNow()-simStart>12)break;
     }
+    if(waiting)break;
    }
    simCost=performanceNow()-simStart;
    const renderStart=performanceNow();if(time-lastFrame>65){if(world.dirty&&time-lastTerrainAt>cfg.terrainMs){renderTerrain(time);lastTerrainAt=time}if(time-lastMachinesAt>cfg.machineMs){renderMachines(time);lastMachinesAt=time}if(time-lastEffectsAt>cfg.fxMs){renderEffects(time);lastEffectsAt=time}if(time-lastHud>cfg.hudMs){status();if(coreUI?.open&&time-lastCoreRender>4300){coreUI.render();lastCoreRender=time}lastHud=time}drawMiniMap();sound.step({weather:living.getWeather(player.x),machines:factory.machines.length,nearbyKinds:factory.machines.filter(m=>Math.abs(m.x-player.x)<28&&Math.abs(m.y-player.y)<28&&!m.autoHold&&!m.safetyHold).map(m=>m.kind),moving:player.moving,hot:dynamics.heatPeak>150,now:time});lastFrame=time}renderCost=performanceNow()-renderStart;
@@ -420,9 +433,9 @@ function focusMachine(m){
 }
 operations=createOperations(factory,{notice,save:()=>saveEngine(true),status,focusMachine});
 coreUI=createCoreUI({core,living,intelligence,autonomy,factory,notice,save:()=>saveEngine(true),sound,focusMachine});
-migration=createMigration({world,factory,dynamics,living,intelligence,autonomy,player,core,structures,save:()=>saveEngine(true),refresh:()=>{operations?.resetOverview();renderTerrain();renderMachines();status();operations?.render();shell?.refreshCatalog();shell?.updateMenu();coreUI?.render()},notice,travel:i=>travel(i*60+30,90)});
-shell=createGameShell({world,factory,dynamics,operations,migration,notice,onTravel:travel,onNewWorld:newWorld,onPause:p=>{paused=!!p;acc=0;refreshButtons()},onSave:saveEngine,onBrush:n=>{brush=n},onCreativeChange:creative=>{if(!creative){material=-1;if(mode==='paint')notice('Career Mode: excavation only')}refreshButtons()}});
+migration=createMigration({world,factory,dynamics,living,intelligence,autonomy,player,core,structures,save:()=>saveEngine(true),refresh:()=>{resetTerrainProfile();operations?.resetOverview();renderTerrain();renderMachines();status();operations?.render();shell?.refreshCatalog();shell?.updateMenu();coreUI?.render()},notice,travel:i=>travel(i*60+30,90)});
+shell=createGameShell({world,factory,dynamics,operations,migration,notice,onTravel:travel,onNewWorld:newWorld,onPause:p=>{paused=!!p;acc=0;if(paused)invalidateTerrain();refreshButtons()},onSave:saveEngine,onBrush:n=>{brush=n},onCreativeChange:creative=>{if(!creative){material=-1;if(mode==='paint')notice('Career Mode: excavation only')}refreshButtons()}});
 $('coreOpen').onclick=()=>{shell.openSheet('industry',true);coreUI.show()};
 shell.setMenu(true);startPhaser();
-window.addEventListener('pagehide',()=>{if(scene)saveEngine(true)});
+window.addEventListener('pagehide',()=>{invalidateTerrain();stopProfile('Stopped when app was hidden');if(scene)saveEngine(true)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&scene)saveEngine(true)});

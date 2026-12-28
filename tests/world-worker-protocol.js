@@ -1,21 +1,7 @@
 // Stage 5 experimental lab only; never used by the live simulation.
 // World owns terrain here; factory/environment/engineer still require an interleaved authority design.
-import {World,W,H,COLORS} from '../js/world.js';
-export function snapshot(w){
- return {grid:w.grid.slice(),age:w.age.slice(),blocks:w.blocks.slice(),activeChunks:w.activeChunks.slice(),
- tick:w.tick,seed:w.seed,generated:w.generated,dirty:w.dirty,chunked:w.chunked,chunkEpoch:w.chunkEpoch,
- chunkVisits:w.chunkVisits,chunkSkips:w.chunkSkips};
-}
-export function transferList(s){return ['grid','age','blocks','activeChunks'].map(k=>s[k].buffer)}
-export function restore(s){
- const w=new World();
- for(const k of ['grid','age','blocks','activeChunks']){
-  if(!(s[k] instanceof Uint8Array)||s[k].length!==w[k].length)throw Error('Invalid '+k);
-  w[k].set(s[k]);
- }
- for(const k of ['tick','seed','generated','dirty','chunked','chunkEpoch','chunkVisits','chunkSkips'])w[k]=s[k];
- return w;
-}
+import {W,H,COLORS} from '../js/world.js';
+export {snapshot,transferList,restore} from '../engine/terrain-state.js';
 export function advance(w,commands,steps){
  if(!Number.isInteger(steps)||steps<1||steps>4||!Array.isArray(commands)||commands.length>128)throw Error('Unbounded step or queue');
  for(const c of commands){
