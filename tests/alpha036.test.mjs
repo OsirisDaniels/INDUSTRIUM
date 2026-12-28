@@ -23,6 +23,9 @@ const m={kind:'drill',x:10,y:10,integrity:20,wear:70,lastAction:'Output blocked'
 const core=createCore(old,{pollutionPeak:0,heatPeak:0},{summary:()=>[],history:[]},{alerts:[]});
 const issue=core.snapshot().issues.find(i=>i.label.includes('critical condition'));assert.deepEqual(issue.location,{x:10,y:10});
 const src=readFileSync(new URL('../engine/game.js',import.meta.url),'utf8');
-assert.ok(src.indexOf('spriteMode=true')<src.indexOf("localStorage.getItem('industrium-sprites')"));
+// Storage is routed through the lab-safe adapter. Preserve the declaration-before-read regression check.
+const spriteDeclaration=src.indexOf('spriteMode=true'),spriteRead=src.indexOf("storage.getItem('industrium-sprites')");
+assert.ok(spriteDeclaration>=0&&spriteRead>spriteDeclaration);
+assert.match(src,/storage=gameStorage\(labConfig,/);
 assert.match(src,/if\(!result\)\{buildCell=null;hoverCell=null;core.refresh\(\);saveEngine\(true\)/);
 console.log('PASS supply settlement, debt, duplicate delivery, expired offers, save roundtrip, legacy save, CORE location, sprite/save ordering');
