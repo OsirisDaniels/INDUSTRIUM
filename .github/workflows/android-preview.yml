@@ -31,6 +31,7 @@ jobs:
           node tests/alpha049.test.mjs
           node tests/alpha050.test.mjs
           node tests/alpha051.test.mjs
+          node tests/alpha052.test.mjs
       - name: Render authored sprite gallery in Chromium
         shell: bash
         run: |
@@ -58,6 +59,16 @@ jobs:
         with:
           name: gpu-fluid-game
           path: ${{ runner.temp }}/gpu-fluid-*.png
+      - name: Exercise genuine terrain refraction in actual phone-size game
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/refraction-browser.cjs
+      - name: Preserve terrain refraction evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: terrain-refraction-game
+          path: ${{ runner.temp }}/refraction-*
       - name: Run matched diagnostic in actual phone-size game
         shell: bash
         run: |

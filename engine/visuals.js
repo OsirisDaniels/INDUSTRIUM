@@ -12,8 +12,10 @@ const minerals=new Set([T.ORE,T.GOLD,T.CRYSTAL,T.METAL,T.FUEL,T.ARTIFACT]);
 const rocky=new Set([T.STONE,T.BASALT,T.OBSIDIAN,T.SANDSOIL,T.GLASS]);
 // Cache the painted terrain and update only tiles that actually changed.
 const pixelBuffers=new WeakMap();
+// The refraction mask must match the exact visually painted grid, not a newer simulation tick.
+export const paintedTerrainGrid=texture=>pixelBuffers.get(texture)?.previous||null;
 export function paintTerrain(texture,world,now=0,quality=true){
- if(!texture)return;
+ if(!texture)return false;
  const ctx=texture.getContext(),g=world.grid,N=W*H;
  let state=pixelBuffers.get(texture);
  if(!state){state={pixels:ctx.createImageData(W,H),previous:new Uint8Array(N),marks:new Uint32Array(N),epoch:0,seed:null,quality:null};pixelBuffers.set(texture,state)}
@@ -36,10 +38,10 @@ export function paintTerrain(texture,world,now=0,quality=true){
   const changed=[];const epoch=++state.epoch,marks=state.marks,previous=state.previous;
   const mark=i=>{if(i<0||i>=N||marks[i]===epoch)return;marks[i]=epoch;changed.push(i)};
   for(let i=0;i<N;i++)if(previous[i]!==g[i]){previous[i]=g[i];mark(i);const x=i%W;if(x>0)mark(i-1);if(x<W-1)mark(i+1);if(i>=W)mark(i-W);if(i<N-W)mark(i+W)}
-  if(!changed.length){world.dirty=false;return}
+  if(!changed.length){world.dirty=false;return false}
   for(let i=0;i<changed.length;i++)paintCell(changed[i]);
  }
- ctx.putImageData(state.pixels,0,0);texture.refresh();world.dirty=false;
+ ctx.putImageData(state.pixels,0,0);texture.refresh();world.dirty=false;return true;
 }
 const palettes={
  generator:['#1b4e48','#64d8ae','#c1ffde'],solar:['#193c64','#69bde7','#d4f4ff'],wind:['#255047','#8bdfc0','#f2fff7'],waterwheel:['#1c5261','#6dc4e7','#d2f9ff'],battery:['#42542d','#a9d573','#e6f9bb'],
