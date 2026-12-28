@@ -1,6 +1,6 @@
 // Stage 5.3 preparation: bounded deterministic disposable diagnostic, not a phone certification.
 import {World,T} from '../js/world.js?v=0242';
-import {Factory} from '../js/factory.js?v=0420';
+import {Factory} from '../js/factory.js?v=0490';
 import {Dynamics} from './dynamics.js?v=0120';
 import {LivingWorld} from './living.js?v=0231';
 import {Intelligence} from './intelligence.js?v=0233';

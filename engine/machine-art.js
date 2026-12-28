@@ -59,6 +59,8 @@ export const machineArt = {
  deepdrill(r,f){machineArt.drill(r,f);r(2,4,4,23,'#936f41');r(26,4,4,23,'#936f41');r(7,3,18,3,'#e4b966');r(11,8,10,4,'#583e31')},
  support(r){r(3,3,26,4,'#b1c6c6');r(3,25,26,4,'#788d91');r(11,7,10,18,'#465b62');r(13,7,6,18,'#c1d0c7');r(14,12,4,7,'#ecbf71');r(8,17,4,4,'#9eaab0');r(20,17,4,4,'#9eaab0')},
  pipe(r,f){r(12,3,8,26,'#547985');r(3,12,26,8,'#547985');r(13,3,6,26,'#9cb6ba');r(3,13,26,6,'#9cb6ba');r(8,8,16,16,'#375964');r(10,10,12,12,'#899fa4');r(13,13,6,6,f?'#7fe6ee':'#3e6c81');r(9,9,2,2,'#dae0d5');r(21,21,2,2,'#dae0d5')},
+ pipevalve(r,f){r(2,12,28,8,'#526e76');r(2,13,28,4,'#a8c4c4');r(4,10,3,12,'#73949a');r(25,10,3,12,'#73949a');r(10,8,12,16,'#354c58');r(11,10,10,12,'#b4a581');r(14,11,4,10,'#223b46');if(f===0){r(14,4,4,18,'#df914e');r(12,4,8,4,'#f7c274');r(12,15,8,3,'#efad6e')}else{r(9,4,14,4,'#9be6cc');r(15,8,2,6,'#c0e6d5');r(5+f*4,14,3,3,'#70d9ec')}},
+ watertank(r,f){r(6,27,20,3,'#28434e');r(4,12,24,7,'#648f99');r(12,4,8,24,'#6c969f');r(7,5,18,23,'#274653');r(8,6,16,21,'#829da5');r(10,8,12,17,'#244954');r(11,24-f*4,10,f?f*4:1,f?'#5abbd5':'#53717a');r(11,9,2,15,'#9cc3c6');r(15,25,5,2,'#c6d8d5');r(7,4,18,3,'#aec6c7');r(7,26,18,3,'#64858c')},
  pipeoutlet(r,f){r(3,10,16,12,'#4d7f8b');r(4,12,12,3,'#a2bec0');r(13,8,6,16,'#365964');r(18,11,10,10,'#8cb7be');r(26,10,3,12,'#bfd9d9');if(f){r(25,14,5,3,'#8df1ff');r(27,18,3,2,'#63b5e5')}},
  sifter(r,f){base(r,'#5f9090');r(4,7,24,5,'#85b8b6');r(6,12,20,10,'#41666f');for(let i=0;i<4;i++)r(7,13+i*2,18,1,'#a0c9c3');r(7+f*3,14,3,3,'#e3c17d');r(12,23,8,4,'#99734f')},
  hopper(r,f){base(r,'#9eaa78');r(4,5,22,6,'#c1b894');r(6,11,18,5,'#947f5c');r(9,16,13,5,'#6f644d');r(13,21,14,5,'#c1aa76');if(f)r(20+f,22,3,3,'#ffe2a3')},
@@ -87,6 +89,8 @@ export function isMachineAnimating(m,power) {
  if(m.autoHold||m.safetyHold||m.integrity===0)return false;
  const action=m.lastAction||'';
  if(m.kind==='support')return false;
+ if(m.kind==='watertank')return false;
+ if(m.kind==='pipevalve')return !m.pipeBurst&&!m.valveClosed&&m.pipeWater>0;
  if(m.kind==='pipe'||m.kind==='pipeoutlet')return !m.pipeBurst&&(m.pipeWater>0||action==='Water discharged');
  if(m.kind==='generator'||m.kind==='wind'||m.kind==='solar')return true;
  if(m.kind==='waterwheel')return !!power?.waterFlow;

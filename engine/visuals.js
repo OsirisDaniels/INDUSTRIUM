@@ -1,9 +1,9 @@
 import {cameraView} from './motion.js?v=0480';
 import {isSupport,supportGeometry} from '../js/supports.js?v=0420';
-import {isPipe,pipeTopology,pipeInlet,pipeOutlet} from '../js/pipes.js?v=0410';
+import {isPipe,pipeTopology,pipeInlet,pipeOutlet,pipeCapacity,isClosedValve,pipeAcceptsPump} from '../js/pipes.js?v=0490';
 // INDUSTRIUM Alpha 0.15: deterministic hybrid pixel-terrain and vector-machine art.
 import {W,H,T,COLORS,REGIONS} from '../js/world.js?v=080-frontiers-final';
-import {COLORS as MACHINE_COLOURS,DEMAND,ROTATABLE_MACHINES} from '../js/factory.js?v=0420';
+import {COLORS as MACHINE_COLOURS,DEMAND,ROTATABLE_MACHINES} from '../js/factory.js?v=0490';
 const hash=(x,y,seed=0)=>{let n=Math.imul(x+seed,374761393)+Math.imul(y+seed*3,668265263);n=Math.imul(n^(n>>>13),1274126177);return(n^(n>>>16))>>>0};
 const clamp=v=>Math.max(0,Math.min(255,v|0));
 const water=new Set([T.WATER,T.OIL,T.LAVA,T.ACID]);
@@ -64,7 +64,11 @@ export function drawMachines(g,factory,time=0,view=null,quality='Balanced'){
   const x=m.x*4,y=m.y*4,kind=m.kind,p=palettes[kind]||['#34434f',MACHINE_COLOURS[kind]||'#8ab5c7','#ecffff'];
   const dark=hex(p[0]),main=hex(p[1]),light=hex(p[2]),phase=time*.004+m.x*.31;
   if(isSupport(m)){g.fillStyle((m.integrity??100)<=15?0xff766e:0xbebca8,1);g.fillRect(x-7,y-5,14,10);g.lineStyle(1,0xe4e7df,.9);g.strokeRect(x-7,y-5,14,10);continue}
-  if(isPipe(m)){g.fillStyle(m.pipeBurst?0xff7967:m.pipePressure>=60?0xffc275:m.pipeWater?0x64ccec:0x4a6373,1);g.fillCircle(x,y,m.kind==='pipe'?7:10);g.lineStyle(1,0xd7e8ee,.9);g.strokeCircle(x,y,m.kind==='pipe'?7:10);continue}
+  if(isPipe(m)){
+   const color=m.pipeBurst?0xff7967:m.pipePressure>=60?0xffc275:m.pipeWater?0x64ccec:0x4a6373;
+   if(m.kind==='watertank'){g.fillStyle(0x294653,1);g.fillRoundedRect(x-10,y-13,20,26,4);g.lineStyle(2,color,.95);g.strokeRoundedRect(x-10,y-13,20,26,4);const fill=20*(m.pipeWater||0)/pipeCapacity(m);g.fillStyle(0x64ccec,.95);if(fill>0)g.fillRect(x-7,y+10-fill,14,fill);g.lineStyle(1,0xc7e5e4,.9);g.lineBetween(x-7,y-9,x-7,y+10)}
+   else if(m.kind==='pipevalve'){const dx=(m.dir&1)?0:1,dy=(m.dir&1)?1:0;g.lineStyle(6,color,1);g.lineBetween(x-dx*12,y-dy*12,x+dx*12,y+dy*12);g.fillStyle(0x263d49,1);g.fillRoundedRect(x-7,y-7,14,14,2);g.lineStyle(3,m.valveClosed?0xffbf73:0x8be2ba,1);g.lineBetween(x-(m.valveClosed?dy:dx)*9,y-(m.valveClosed?dx:dy)*9,x+(m.valveClosed?dy:dx)*9,y+(m.valveClosed?dx:dy)*9)}
+   else{g.fillStyle(color,1);g.fillCircle(x,y,m.kind==='pipe'?7:10);g.lineStyle(1,0xd7e8ee,.9);g.strokeCircle(x,y,m.kind==='pipe'?7:10)}continue}
   const active=!m.safetyHold&&!m.autoHold&&((DEMAND[kind]||0)===0||powered),health=m.integrity??100;
   g.fillStyle(0x020b12,.58);g.fillRoundedRect(x-13,y-10,28,27,4);
   g.fillStyle(0x081b27,1);g.fillRoundedRect(x-14,y-14,28,28,4);
@@ -125,7 +129,7 @@ export function drawPipeLinks(g,factory,camera){
  if(!g)return;g.clear();const {nodes,neighbors}=pipeTopology(factory.machines);if(!nodes.length)return;
  const view=camera?cameraView(camera,4,12):null;
  const visible=n=>!view||(n.x>=view.left&&n.x<=view.right&&n.y>=view.top&&n.y<=view.bottom);
- const line=(a,b)=>{if(!visible(a)&&!visible(b))return;const col=a.pipeBurst||b.pipeBurst?0xff766e:Math.max(a.pipePressure||0,b.pipePressure||0)>=60?0xffc275:a.pipeWater||b.pipeWater?0x63dafa:0x7596a9;g.lineStyle(6,0x102531,.95);g.lineBetween(a.x*4,a.y*4,b.x*4,b.y*4);g.lineStyle(3,col,.95);g.lineBetween(a.x*4,a.y*4,b.x*4,b.y*4)};
+ const line=(a,b)=>{if(!visible(a)&&!visible(b))return;const col=a.pipeBurst||b.pipeBurst?0xff766e:Math.max(a.pipePressure||0,b.pipePressure||0)>=60?0xffc275:isClosedValve(a)||isClosedValve(b)||(a.kind==='pump'&&!pipeAcceptsPump(b,a))?0xb98954:a.pipeWater||b.pipeWater?0x63dafa:0x7596a9;g.lineStyle(6,0x102531,.95);g.lineBetween(a.x*4,a.y*4,b.x*4,b.y*4);g.lineStyle(3,col,.95);g.lineBetween(a.x*4,a.y*4,b.x*4,b.y*4)};
  for(const a of nodes){for(const b of neighbors.get(a))if(a.y<b.y||a.y===b.y&&a.x<b.x)line(a,b);if(a.kind==='pipeoutlet')line(a,pipeOutlet(a))}
  for(const p of factory.machines)if(p.kind==='pump'){const a=pipeInlet(p,nodes);if(a)line(p,a)}
 }
@@ -179,7 +183,7 @@ export function drawPlacement(g,{mode,cell,brush,material,building,factory,world
   if(building==='support'&&ok){const r=supportGeometry(world,{x,y});g.lineStyle(2,color,.9);g.lineBetween(cx,r.roof*4,cx,r.floor*4);g.lineBetween(cx-9,r.roof*4,cx+9,r.roof*4);g.lineBetween(cx-9,r.floor*4,cx+9,r.floor*4)}
   if(ROTATABLE_MACHINES.has(building)){
    const dx=[1,0,-1,0][direction],dy=[0,1,0,-1][direction];
-   g.lineStyle(2,color,1);g.lineBetween(cx,cy,cx+dx*19,cy+dy*19);
+   g.lineStyle(2,color,1);if(building==='pipevalve'){g.lineBetween(cx-dx*20,cy-dy*20,cx+dx*20,cy+dy*20);g.strokeCircle(cx-dx*20,cy-dy*20,3);g.strokeCircle(cx+dx*20,cy+dy*20,3);return reason||null}g.lineBetween(cx,cy,cx+dx*19,cy+dy*19);
    g.fillTriangle(cx+dx*24,cy+dy*24,cx+dx*16-dy*5,cy+dy*16+dx*5,cx+dx*16+dy*5,cy+dy*16-dx*5);
   }
   return reason||null;
@@ -196,7 +200,7 @@ export function drawPlacement(g,{mode,cell,brush,material,building,factory,world
 export function drawMachineRoute(g,m,route,condition){
  g.clear();
  if(!m)return;
- const color=condition==='Output blocked'?0xff766e:0x81eacd,x=m.x*4,y=m.y*4;
+ const color=['Output blocked','Pump valve blocked','High pipe pressure','Pipe burst'].includes(condition)?0xff766e:0x81eacd,x=m.x*4,y=m.y*4;
  g.lineStyle(2,color,.95);g.strokeCircle(x,y,17);
  if(!route)return;
  const tx=route.x*4,ty=route.y*4,angle=Math.atan2(ty-y,tx-x);

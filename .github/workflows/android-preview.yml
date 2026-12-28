@@ -28,6 +28,7 @@ jobs:
           node tests/alpha046.test.mjs
           node tests/alpha047.test.mjs
           node tests/alpha048.test.mjs
+          node tests/alpha049.test.mjs
       - name: Render authored sprite gallery in Chromium
         shell: bash
         run: |
@@ -93,6 +94,16 @@ jobs:
           path: |
             ${{ runner.temp }}/motion-comparison.json
             ${{ runner.temp }}/smoothness-build.png
+      - name: Exercise water storage and valves in real touch game
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/water-control-browser.cjs
+      - name: Preserve water-control screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: water-control-game
+          path: ${{ runner.temp }}/water-*.png
       - name: Prepare Android SDK
         shell: bash
         run: |

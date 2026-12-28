@@ -1,11 +1,11 @@
 // Alpha 0.20: local deterministic factory intelligence. No network or external AI.
-import {DEMAND} from '../js/factory.js?v=0420';
+import {DEMAND} from '../js/factory.js?v=0490';
 const title=s=>s.charAt(0).toUpperCase()+s.slice(1);
 export function createCore(factory,dynamics,living,intelligence){
  let lastCycle=-1,cached=[],samples=[];
  const powerKinds=new Set(['generator','solar','wind','waterwheel','combustor','battery']);
  const mineKinds=new Set(['drill','deepdrill','oilrig','crystaldrill','collector','excavator']);
- const routes=new Set(['belt','filter','hopper','storage','warehouse','pump','pipe','pipeoutlet']);
+ const routes=new Set(['belt','filter','hopper','storage','warehouse','pump','pipe','pipeoutlet','pipevalve','watertank']);
  function observe(){if(samples.length&&factory.cycle-samples.at(-1).cycle<20)return;const p=factory.power();samples.push({cycle:factory.cycle,mined:factory.mined,refined:factory.refined,automated:factory.automated,credits:factory.credits,power:p.production,use:p.use});if(samples.length>12)samples.shift()}
  function estimate(key){if(samples.length<2)return 0;const a=samples[0],b=samples.at(-1),period=Math.max(1,b.cycle-a.cycle);return Math.max(0,Math.round((b[key]-a[key])/period*100))}
  function reset(){lastCycle=-1;cached=[];samples=[]}
@@ -20,7 +20,8 @@ export function createCore(factory,dynamics,living,intelligence){
    const name=title(m.kind)+' ('+m.x+', '+m.y+')',action=m.lastAction||'';
    if(m.kind==='support'&&factory.structuralActive!==false){const info=factory.diagnose(m);if(info.condition!=='Bearing load')add(3,name+' '+info.condition.toLowerCase(),'Load '+(info.supportLoad??0)+' / '+(info.supportRating??0)+' rating.','Restore solid anchors, add nearby support or repair the prop.',m)}
    if(m.pipeBurst)add(3,name+' burst','Stored water can leak into the terrain.','Clear the outlet, then inspect and repair the pipe.',m);
-   else if(m.pipePressure>=60)add(3,name+' high pressure','Backpressure '+m.pipePressure+'/100.','Open a blocked outlet or pause the supply pump to depressurize.',m);
+   else if(m.pipePressure>=60)add(3,name+' high pressure','Backpressure '+m.pipePressure+'/100.','Open a blocked valve or outlet, add free storage, or pause the supply pump to depressurize.',m);
+   if(m.kind==='pump'&&factory.diagnose(m,p).condition==='Pump valve blocked')add(2,name+' valve blocked','The inlet valve is closed or not aligned.','Inspect the inlet valve to open or rotate it, or pause the pump.',m);
    if(m.safetyHold)add(3,name+' safety shutdown','High temperatures have stopped this machine to prevent further damage.','Inspect cooling and nearby heat sources.',m);
    if((m.integrity??100)<40)add(3,name+' critical condition','Integrity '+Math.round(m.integrity)+'%. Failure risk is elevated.','Inspect and repair the machine.',m);
    else if((m.wear||0)>=65)add(2,name+' maintenance due','Wear '+Math.round(m.wear)+'%. Servicing can restore reliability.','Inspect and service the machine.',m);
@@ -34,7 +35,7 @@ export function createCore(factory,dynamics,living,intelligence){
   issues.sort((a,b)=>b.priority-a.priority);
   cached=issues.slice(0,14);return cached;
  }
- function snapshot(){const p=factory.power(),all=factory.machines,working=all.filter(m=>!m.autoHold&&!m.safetyHold&&!/needs|blocked|insufficient|shutdown|waiting/i.test(m.lastAction||'')).length;
+ function snapshot(){const p=factory.power(),all=factory.machines,working=all.filter(m=>!m.autoHold&&!m.safetyHold&&!m.valveClosed&&!m.pipeBurst&&!m.pumpClosed&&!/needs|blocked|insufficient|shutdown|waiting/i.test(m.lastAction||'')).length;
  const groups=[{name:'Power & utilities',count:0},{name:'Extraction',count:0},{name:'Processing',count:0},{name:'Logistics',count:0},{name:'Support',count:0}];
  for(const m of all){const i=powerKinds.has(m.kind)?0:mineKinds.has(m.kind)?1:routes.has(m.kind)?3:['surveyor','stabilizer','cooler','support'].includes(m.kind)?4:2;groups[i].count++}
  const efficiency=all.length?Math.round(working/all.length*100):0;

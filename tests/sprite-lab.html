@@ -1,14 +1,15 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>INDUSTRIUM 0.43 sprite lab</title><style>
 *{box-sizing:border-box}body{margin:0;background:#101c24;color:#d7e9e8;font:12px system-ui,sans-serif}main{width:min(100%,360px);margin:auto;padding:10px}h1{font-size:18px;margin:4px 0}p{color:#a6bcbd;margin:4px 0 12px}#status{color:#84e1ab;font-weight:bold}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}figure{background:#243944;margin:0;padding:3px;text-align:center;border:1px solid #39515c;border-radius:4px;overflow:hidden}canvas{image-rendering:pixelated;width:60px;height:60px;display:block;margin:auto}figcaption{font-size:9px;overflow-wrap:anywhere}.people canvas{width:48px;height:60px}.people{grid-template-columns:repeat(6,minmax(0,1fr))}
 </style><main><h1>Industrial atlas · 0.43</h1><p>Authored active machinery and engineer poses, one canvas per tile.</p><p id="status">RUNNING</p><div class="grid" id="machines"></div><h2>Engineer movement</h2><div class="grid people" id="people"></div></main><script type="module">
+import {CATALOG} from '../js/catalog.js';
 import {machineArt} from '../engine/machine-art.js';
 import {engineerFrame,OUTFITS} from '../engine/engineer-sprite.js';
 function tile(parent,label,w,h,draw){const fig=document.createElement('figure'),can=document.createElement('canvas'),name=document.createElement('figcaption');can.width=w;can.height=h;const c=can.getContext('2d');draw((x,y,ww,hh,col)=>{c.fillStyle=col;c.fillRect(x,y,ww,hh)});const data=c.getImageData(0,0,w,h).data;if(!data.some((v,i)=>i%4===3&&v))throw Error('Empty canvas: '+label);name.textContent=label;fig.append(can,name);parent.append(fig)}
 try{
  for(const [kind,draw] of Object.entries(machineArt))tile(document.querySelector('#machines'),kind,32,32,r=>draw(r,2));
  for(const style of Object.keys(OUTFITS))for(const [pose,f] of [['idle',0],['walk',0],['walk',3],['rise',0],['fall',0],['hurt',0]])tile(document.querySelector('#people'),style+' '+pose,32,40,r=>engineerFrame(r,style,pose,f));
- if(document.querySelectorAll('canvas').length!==51||document.documentElement.scrollWidth>window.innerWidth)throw Error('Gallery layout or count');
- document.querySelector('#status').textContent='ATLAS PASS: 33 machinery + 18 engineer poses';
+ if(document.querySelectorAll('canvas').length!==Object.keys(CATALOG).length+18||document.documentElement.scrollWidth>window.innerWidth)throw Error('Gallery layout or count');
+ document.querySelector('#status').textContent='ATLAS PASS: '+Object.keys(CATALOG).length+' machinery + 18 engineer poses';
  document.documentElement.dataset.result='pass';
 }catch(e){document.querySelector('#status').textContent='FAIL: '+e.message;document.documentElement.dataset.result='fail'}
 </script></html>

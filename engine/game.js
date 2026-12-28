@@ -2,31 +2,32 @@ import {cameraPose,clampPose,cameraView,applyCameraPose,screenToWorld,panPose,pi
 import {createTerrainSync} from './terrain-sync.js?v=0460';
 import {parseRenderLab,gameStorage,populateRenderFixture,seededCycle,canonicalRenderState,createRenderRecorder} from './render-lab-runtime.js?v=0470';
 import {createFramePump} from './frame-pump.js?v=0460';
-import {runMatchedBenchmark,benchmarkReport} from './matched-benchmark.js?v=0460';
+import {runMatchedBenchmark,benchmarkReport} from './matched-benchmark.js?v=0490';
 import {createSimulationCycle} from './simulation-cycle.js?v=0420';
 import {createProfiler} from './profiler.js?v=0390';
-import {decodeFactorySave} from './save-transfer.js?v=0350';
+import {decodeFactorySave} from './save-transfer.js?v=0490';
 import {createEngineerSprite} from './engineer-sprite.js?v=0480';
-import {createIndustrialSprites} from './sprites.js?v=0480';
+import {createIndustrialSprites} from './sprites.js?v=0490';
 import {createStructures} from './structures.js?v=0480';
 import {createHybrid} from './hybrid.js?v=0480';
-import {Autonomy} from './autonomy.js?v=0233';
+import {Autonomy} from './autonomy.js?v=0490';
 import {createPlayer} from './player.js?v=0480';
 import {LivingWorld} from './living.js?v=0231';
-import {Intelligence} from './intelligence.js?v=0233';
-import {createCore} from './core.js?v=0420';
+import {Intelligence} from './intelligence.js?v=0490';
+import {createCore} from './core.js?v=0490';
 import {createCoreUI} from './core-ui.js?v=0420';
 import {createPerformance} from './performance.js?v=0290';
 import {createSound} from './sound.js?v=0231';
 import {createGPUFluidEffects} from './gpu-fluid.js?v=0440';
-import {paintTerrain,drawMachines,drawPipeLinks,drawSupportLinks,drawAtmosphere,drawPlacement,drawMachineRoute} from './visuals.js?v=0480';
-import {createGameShell} from './shell.js?v=0420';
-import {createMigration} from './migration.js?v=0470';
+import {paintTerrain,drawMachines,drawPipeLinks,drawSupportLinks,drawAtmosphere,drawPlacement,drawMachineRoute} from './visuals.js?v=0490';
+import {createGameShell} from './shell.js?v=0490';
+import {createMigration} from './migration.js?v=0490';
 import {Dynamics} from './dynamics.js?v=0120';
-import {createOperations} from './operations.js?v=0420';
+import {createOperations} from './operations.js?v=0490';
+import {isPipe,validateWaterNetworkSave} from '../js/pipes.js?v=0490';
 import {World,W,H,T,COLORS,REGIONS} from '../js/world.js?v=0242';
-import {Factory,PRICES,DEMAND,ROTATABLE_MACHINES,COLORS as MACHINE_COLORS} from '../js/factory.js?v=0420';
-import {CATALOG,unlocked,unlockHint} from '../js/catalog.js?v=0420';
+import {Factory,PRICES,DEMAND,ROTATABLE_MACHINES,COLORS as MACHINE_COLORS} from '../js/factory.js?v=0490';
+import {CATALOG,unlocked,unlockHint} from '../js/catalog.js?v=0490';
 
 // Phaser owns the game scene, graphics texture, camera, pointer input and update loop.
 // INDUSTRIUM's deterministic cellular physics and factory rules are kept as game systems.
@@ -56,7 +57,7 @@ const notice=s=>{
 };
 const materialNames=[['Sand',T.SAND],['Water',T.WATER],['Stone',T.STONE],['Ore',T.ORE],['Fire',T.FIRE],['Metal',T.METAL],['Steam',T.STEAM],['Wet Sand',T.WET_SAND],['Gold',T.GOLD],['Residue',T.RESIDUE],['Ash',T.BURNT_RESIDUE],['Ice',T.ICE],['Lava',T.LAVA],['Glass',T.GLASS],['Sandsoil',T.SANDSOIL],['Silt',T.SILT],['Oil',T.OIL],['Crystal',T.CRYSTAL],['Basalt',T.BASALT],['Acid',T.ACID],['Vapour',T.VAPOUR],['Snow',T.SNOW],['Artefact',T.ARTIFACT],['Obsidian',T.OBSIDIAN],['Fuel',T.FUEL],['Erase',T.AIR],['Dig',-1]];
 const restrictedMaterials=new Set([T.ORE,T.GOLD,T.WET_SAND,T.RESIDUE,T.BURNT_RESIDUE,T.OIL,T.CRYSTAL,T.FUEL,T.ARTIFACT]);
-const buildNames=['generator','drill','collector','furnace','solar','wind','storage','belt','pump','pipe','pipeoutlet','mixer','sifter','oilrig','distiller','combustor','battery','crystaldrill','surveyor','stabilizer','support','crusher','warehouse','deepdrill','refinery','hopper','kiln','press','filter','cooler','excavator','condenser','waterwheel'];
+const buildNames=['generator','drill','collector','furnace','solar','wind','storage','belt','pump','pipe','pipeoutlet','pipevalve','watertank','mixer','sifter','oilrig','distiller','combustor','battery','crystaldrill','surveyor','stabilizer','support','crusher','warehouse','deepdrill','refinery','hopper','kiln','press','filter','cooler','excavator','condenser','waterwheel'];
 let livePump=null,liveStep=0,liveFrameMeasure=null,asyncSimWork=0,asyncMeasured=0,workerWakeBase=0;
 const performanceNow=()=>performance.now(),profiler=createProfiler(),terrainSync=createTerrainSync({onReady:()=>livePump?.wake()});
 const cycle=createSimulationCycle({dynamics,hybrid,structures,factory,autonomy,living,intelligence,core,hooks:{
@@ -148,7 +149,7 @@ function updateMachineInspector(){
  const m=(mode==='inspect'||visible)?operations?.selection():null;
  const info=m?factory.diagnose(m):null,route=info?.route;
  if(visible)operations?.updateInspector(info);
- const key=m?[m.x,m.y,route?.x,route?.y,info.condition==='Output blocked'].join(':'):'';
+ const key=m?[m.x,m.y,route?.x,route?.y,info.condition].join(':'):'';
  if(overlayGraphics&&key!==lastRouteKey){lastRouteKey=key;drawMachineRoute(overlayGraphics,m,route,info?.condition)}
 }
 function refreshButtons(){
@@ -284,7 +285,7 @@ function resetPresentation(){
 function saveEngine(silent=false){if(labConfig)return true;try{if(!silent)sound.play('save');storage.setItem(KEY,JSON.stringify({grid:Array.from(world.grid),seed:world.seed,factory:factory.serialize(),environment:dynamics.snapshot(),living:living.snapshot(),intelligence:intelligence.snapshot(),autonomy:autonomy.snapshot(),player:player.snapshot(),structures:structures.snapshot(),savedAt:Date.now()}));if(!silent)notice('Factory saved');return true}catch(e){notice('Save failed: '+e.message);return false}}
 function newWorld(seed){resetTerrainProfile();buildCell=null;refreshBuildControls();const creative=factory.creative,weather=factory.weather;world.generate(seed);factory.load({creative,weather});operations?.resetOverview();dynamics.reset();living.reset();intelligence.reset();autonomy.reset();player.spawn();core.reset();hybrid.reset();structures.reset();resetPresentation();world.dirty=true;saveEngine(true);renderTerrain();renderMachines();status();operations?.render();migration?.render();coreUI?.render();shell?.refreshCatalog();shell?.updateMenu();notice('New planet ready · Seed '+world.seed)}
 function travel(x,y){if(!scene)return;const c=scene.cameras.main;targetZoom=c.zoom;applyCameraPose(c,clampPose({...cameraPose(c),x:x*SCALE,y:y*SCALE}));lastMachineView=null;lastEffectsView=null;status()}
-function loadEngine(){resetTerrainProfile();try{const s=JSON.parse(storage.getItem(KEY));if(!s||!world.import(s.grid))return false;buildCell=null;refreshBuildControls();world.seed=s.seed||0;factory.load(s.factory||{});operations?.resetOverview();dynamics.restore(s.environment);living.restore(s.living);intelligence.restore(s.intelligence);autonomy.restore(s.autonomy);player.restore(s.player);core.reset();hybrid.reset();structures.restore(s.structures);resetPresentation();$('structureToggle').textContent=structures.enabled?'Structures On':'Structures Off';$('structureToggle').classList.toggle('active',structures.enabled);return true}catch(e){return false}}
+function loadEngine(){resetTerrainProfile();try{const s=JSON.parse(storage.getItem(KEY));if(!s)return false;validateWaterNetworkSave(s.factory?.m||s.factory?.machines||[],s.grid);if(!world.import(s.grid))return false;buildCell=null;refreshBuildControls();world.seed=s.seed||0;factory.load(s.factory||{});operations?.resetOverview();dynamics.restore(s.environment);living.restore(s.living);intelligence.restore(s.intelligence);autonomy.restore(s.autonomy);player.restore(s.player);core.reset();hybrid.reset();structures.restore(s.structures);resetPresentation();$('structureToggle').textContent=structures.enabled?'Structures On':'Structures Off';$('structureToggle').classList.toggle('active',structures.enabled);return true}catch(e){return false}}
 function renderTerrain(time=worldTime){renderLab?.draw('terrain');gpuFluid?.sync();paintTerrain(texture,world,time,!batterySaver)}
 function drawMiniMap(force=false){
  if(!miniOpen||!scene||!texture||(!force&&worldTime-lastMini<800))return;lastMini=worldTime;
@@ -306,7 +307,7 @@ function refreshBuildControls(){
  $('buildConfirm').disabled=!!reason;
  $('buildStatus').textContent=reason||((CATALOG[building]?.title||building)+' · $'+PRICES[building]);
  $('buildRotate').hidden=!ROTATABLE_MACHINES.has(building);
- $('buildRotate').textContent='Rotate '+['→','↓','←','↑'][buildDirection];
+ $('buildRotate').textContent=building==='pipevalve'?'Axis '+((buildDirection&1)?'↕ vertical':'↔ horizontal'):'Rotate '+['→','↓','←','↑'][buildDirection];
 }
 function placeBuilding(p){
  const result=factory.place(building,p.x,p.y,buildDirection);
@@ -326,7 +327,7 @@ function interact(pointer){
  if(mode==='walk'){player.walkTo(p.x);sound.play('select');return}
  if(mode==='inspect'){sound.play('inspect');const m=factory.machines.find(m=>m.x===p.x&&m.y===p.y)||factory.machineAt(p.x,p.y);operations?.inspect(m);if(m){coreUI?.hide();shell?.openSheet('industry',true)}updateMachineInspector();notice(m?(CATALOG[m.kind]?.title||m.kind)+' · '+(m.lastAction||'Ready')+' · Health '+(m.integrity??100)+'%':world.region(p.x).title+' · material '+world.at(p.x,p.y));return}
  if(mode==='build'){
-  if(['pipe','pipeoutlet'].includes(building))Object.assign(p,factory.snapPipeCell(p.x,p.y));
+  if(isPipe({kind:building}))Object.assign(p,factory.snapPipeCell(p.x,p.y));
   if(pointer.wasTouch){buildCell=p;refreshBuildControls()}
   else placeBuilding(p);
  }
@@ -519,7 +520,7 @@ function focusMachine(m){
  }
 }
 function focusTerrain(x,y){mode='pan';player.follow=false;hoverCell=null;refreshButtons();coreUI?.hide();shell?.closeSheet();travel(x,y);notice('Roof risk at '+x+', '+y+' · build support beneath the roof')}
-operations=createOperations(factory,{notice,save:()=>saveEngine(true),status,focusMachine,focusTerrain});
+operations=createOperations(factory,{notice,save:()=>saveEngine(true),status,focusMachine,focusTerrain,refreshNetworks:()=>{core.refresh();renderMachines(worldTime);coreUI?.render()}});
 coreUI=createCoreUI({core,living,intelligence,autonomy,factory,notice,save:()=>saveEngine(true),sound,focusMachine,focusTerrain});
 migration=createMigration({storage,world,factory,dynamics,living,intelligence,autonomy,player,core,structures,save:()=>saveEngine(true),refresh:()=>{resetTerrainProfile();resetPresentation();operations?.resetOverview();renderTerrain();renderMachines();status();operations?.render();shell?.refreshCatalog();shell?.updateMenu();coreUI?.render()},notice,travel:i=>travel(i*60+30,90)});
 shell=createGameShell({world,factory,dynamics,operations,migration,notice,onTravel:travel,onNewWorld:newWorld,onPause:p=>{paused=!!p;acc=0;renderEngineer(worldTime,0,true);if(paused)invalidateTerrain();else cancelBenchmark();refreshButtons()},onSave:saveEngine,onBrush:n=>{brush=n},onCreativeChange:creative=>{if(!creative){material=-1;if(mode==='paint')notice('Career Mode: excavation only')}refreshButtons()}});

@@ -1,3 +1,4 @@
+import {validateWaterNetworkSave} from '../js/pipes.js?v=0490';
 // Migration tools: read original saves, never modify original storage keys.
 import {W,H,REGIONS,COLORS} from '../js/world.js?v=080-frontiers-final';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -7,7 +8,7 @@ export function createMigration({storage={getItem:k=>localStorage.getItem(k),set
  const read=k=>{try{return JSON.parse(storage.getItem(k))}catch{return null}};
  const panel=$('migrationBody');let tab='import';
  const snapshot=()=>({version:7,grid:Array.from(world.grid),seed:world.seed,factory:factory.serialize(),environment:dynamics.snapshot(),living:living.snapshot(),intelligence:intelligence.snapshot(),autonomy:autonomy.snapshot(),player:player.snapshot(),structures:structures.snapshot(),savedAt:Date.now()});
- const valid=s=>s&&Array.isArray(s.grid)&&[W*H,160*120].includes(s.grid.length)&&s.factory&&typeof s.factory==='object';
+ const valid=s=>{if(!s||!Array.isArray(s.grid)||![W*H,160*120].includes(s.grid.length)||!s.factory||typeof s.factory!=='object')return false;try{validateWaterNetworkSave(s.factory.m||s.factory.machines||[],s.grid);return true}catch{return false}};
  const original=()=>[{key:OLD,label:'Original autosave',data:read(OLD)},...[1,2,3].map(i=>({key:SLOT+i,label:'Original Slot '+i,data:read(SLOT+i)}))];
  const slots=()=>[1,2,3].map(i=>({key:ENGINE_SLOT+i,label:'Phaser Slot '+i,data:read(ENGINE_SLOT+i)}));
  function restore(s){
