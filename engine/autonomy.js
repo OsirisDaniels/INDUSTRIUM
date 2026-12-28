@@ -1,6 +1,6 @@
 // Alpha 0.21: deterministic bounded automation. No background tasks or hidden spending outside policy.
-import {DEMAND} from '../js/factory.js?v=0490';
-const rank={pump:1,cooler:2,filter:2,drill:4,deepdrill:5,collector:4,oilrig:6,refinery:9,distiller:8,press:8,furnace:7,mixer:6};
+import {DEMAND} from '../js/factory.js?v=0500';
+const rank={pump:1,oilpump:1,cooler:2,filter:2,drill:4,deepdrill:5,collector:4,oilrig:6,refinery:9,distiller:8,press:8,furnace:7,mixer:6};
 export class Autonomy {
  constructor(factory,intelligence){this.factory=factory;this.intelligence=intelligence;this.mode='balanced';this.autoService=true;this.cycles=0;this.actions=0;this.logs=[]}
  reset(){this.mode='balanced';this.autoService=true;this.cycles=0;this.actions=0;this.logs=[];for(const m of this.factory.machines)m.autoHold=false}
@@ -15,7 +15,7 @@ export class Autonomy {
    const power=this.factory.power(),supply=power.production;
    let load=all.reduce((n,m)=>n+(m.safetyHold?0:DEMAND[m.kind]||0),0);
    if(load>supply){const candidates=all.filter(m=>!m.safetyHold&&(DEMAND[m.kind]||0)>0).sort((a,b)=>(rank[b.kind]||6)-(rank[a.kind]||6));
-    for(const m of candidates){if(load<=supply)break;if((this.mode==='balanced')&&['cooler','pump','filter','stabilizer'].includes(m.kind))continue;m.autoHold=true;load-=DEMAND[m.kind]||0}
+    for(const m of candidates){if(load<=supply)break;if((this.mode==='balanced')&&['cooler','pump','oilpump','filter','stabilizer'].includes(m.kind))continue;m.autoHold=true;load-=DEMAND[m.kind]||0}
    }
   }
   if(!this.autoService||this.cycles%64)return;

@@ -23,10 +23,12 @@ try{
  machines.push({kind:'support',x:250,y:5,integrity:100});
  const factory={machines,power:()=>({online:true}),flowing:()=>true};
  const sprites=createIndustrialSprites(scene,factory);sprites.draw(145,null,'Balanced');
- assert.equal(sprites.count(),ROTATABLE_MACHINES.size);assert.equal(textures.get('industrium-industrial-049').frames.size,5*Object.keys(CATALOG).length+5*4);
+ assert.equal(sprites.count(),ROTATABLE_MACHINES.size);assert.equal(textures.get('industrium-industrial-050').frames.size,5*Object.keys(CATALOG).length+5*4);
  for(let i=0;i<ROTATABLE_MACHINES.size;i++){assert.equal(images[i].angle,i%4*90);assert(images[i].frame.startsWith(machines[i].kind+'-'))}
  sprites.draw(400,{scrollX:900,scrollY:0,width:40,height:40,zoom:1},'Fast');assert.equal(sprites.count(),0);sprites.destroy();
  const valves=[{kind:'pipevalve',x:15,y:10,dir:1,valveClosed:true,pipeWater:2,integrity:100},{kind:'watertank',x:22,y:10,pipeWater:16,integrity:100}];const waterSprites=createIndustrialSprites(scene,{machines:valves,power:()=>({online:true}),flowing:()=>true});waterSprites.draw(145,null);assert.equal(images.at(-2).frame,'pipevalve-0');assert.equal(images.at(-1).frame,'watertank-2');valves[0].valveClosed=false;valves[1].pipeWater=32;waterSprites.draw(300,null);assert.notEqual(images.at(-2).frame,'pipevalve-0');assert.equal(images.at(-1).frame,'watertank-4');waterSprites.destroy();
+ const oil=[{kind:'oilvalve',x:15,y:10,dir:1,valveClosed:true,pipeWater:2,integrity:100},{kind:'oiltank',x:22,y:10,pipeWater:16,integrity:100}];const oilSprites=createIndustrialSprites(scene,{machines:oil,power:()=>({online:true}),flowing:()=>true});oilSprites.draw(145,null);assert.equal(images.at(-2).frame,'oilvalve-0');assert.equal(images.at(-1).frame,'oiltank-2');oil[0].valveClosed=false;oil[1].pipeWater=32;oilSprites.draw(300,null);assert.notEqual(images.at(-2).frame,'oilvalve-0');assert.equal(images.at(-1).frame,'oiltank-4');oilSprites.destroy();
+ assert(isMachineAnimating({kind:'oiloutlet',pipeWater:0,lastAction:'Oil discharged'},{}));assert(!isMachineAnimating({kind:'oilpump',pumpClosed:true,lastAction:'Pumping oil'},{online:true}));
  const a=createEngineerSprite(scene,p);a.update(100,'Balanced');const avatar=images.at(-1);assert.equal(avatar.frame,'mechanic-walk-1');p.face=-1;p.grounded=false;p.y=9;a.update(200);assert.equal(avatar.frame,'mechanic-rise-0');assert(avatar.flip);assert.equal(avatar.y,19);p.health=80;a.update(250);assert(avatar.frame.startsWith('mechanic-hurt-'));a.destroy();assert(avatar.dead);
  globalThis.document={createElement:()=>({getContext:()=>null})};
  const fresh=fakeScene().scene;assert.equal(createIndustrialSprites(fresh,factory),null);assert.equal(createEngineerSprite(fresh,p),null);

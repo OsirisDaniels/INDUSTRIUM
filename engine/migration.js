@@ -1,4 +1,4 @@
-import {validateWaterNetworkSave} from '../js/pipes.js?v=0490';
+import {validateWaterNetworkSave} from '../js/pipes.js?v=0500';
 // Migration tools: read original saves, never modify original storage keys.
 import {W,H,REGIONS,COLORS} from '../js/world.js?v=080-frontiers-final';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));

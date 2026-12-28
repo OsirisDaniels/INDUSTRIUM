@@ -1,7 +1,7 @@
 // Operations UI is isolated from the Phaser rendering scene.
-import {isPipe,pipeCapacity} from '../js/pipes.js?v=0490';
-import {ROTATABLE_MACHINES} from '../js/factory.js?v=0490';
-import {CATALOG} from '../js/catalog.js?v=0490';
+import {isPipe,pipeCapacity,isOil,isPump,isValve,isTank,fluidName} from '../js/pipes.js?v=0500';
+import {ROTATABLE_MACHINES} from '../js/factory.js?v=0500';
+import {CATALOG} from '../js/catalog.js?v=0500';
 const $=id=>document.getElementById(id);
 const research={drill:['Extraction',30],refining:['Metallurgy',40],energy:['Generation',45],sifting:['Separation',40],logistics:['Logistics',55],survey:['Geology',60],petro:['Petrochemistry',75],grid:['Power grid',65],stability:['Hazard control',90]};
 const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -19,7 +19,7 @@ export function createOperations(factory,{notice,save,status,focusMachine,focusT
  function updateOverview(){
   if(tab!=='overview'||root.hidden||$('gameSheet').hidden||root.closest('[data-section]').hidden)return;
   const power=factory.power();
-  const groups=new Map([['Safety shutdown',[]],['Insufficient power',[]],['Output blocked',[]],['Buffer full',[]],['Pump valve blocked',[]],['High pipe pressure',[]],['Pipe burst',[]],['Support overloaded',[]],['Support unanchored',[]],['Support failed',[]]]);
+  const groups=new Map([['Safety shutdown',[]],['Insufficient power',[]],['Output blocked',[]],['Buffer full',[]],['Pump valve blocked',[]],['Pump fluid mismatch',[]],['High pipe pressure',[]],['Pipe burst',[]],['Support overloaded',[]],['Support unanchored',[]],['Support failed',[]]]);
   for(const machine of factory.machines){
    const {condition}=factory.diagnose(machine,power);
    groups.get(condition)?.push(machine);
@@ -30,8 +30,12 @@ export function createOperations(factory,{notice,save,status,focusMachine,focusT
   const faults=[...groups].filter(([,machines])=>machines.length).map(([name,machines])=>
    '<details class="operation faultGroup" data-fault="'+name+'" open><summary>'+name+' · '+machines.length+'</summary>'+
    machines.map(m=>'<button type="button" data-machine-focus="'+m.x+','+m.y+'">'+esc(CATALOG[m.kind]?.title||m.kind)+' · '+m.x+', '+m.y+'</button>').join('')+'</details>').join('');
-  const tanks=factory.machines.filter(m=>m.kind==='watertank'),valves=factory.machines.filter(m=>m.kind==='pipevalve');
-  const pipeStats=factory.machines.some(isPipe)?'<p class="metricsLine">Pipes: '+factory.pipeDelivered+' water delivered · '+factory.pipeBursts+' bursts'+(tanks.length?' · Tanks '+tanks.reduce((n,m)=>n+(m.pipeWater||0),0)+'/'+tanks.reduce((n,m)=>n+pipeCapacity(m),0)+' stored':'')+(valves.length?' · Valves '+valves.filter(m=>m.valveClosed).length+'/'+valves.length+' closed':'')+'</p>':'';
+  const pipeStats=[false,true].map(oil=>{
+   const segments=factory.machines.filter(m=>isPipe(m)&&isOil(m)===oil);
+   if(!segments.length)return '';
+   const tanks=segments.filter(isTank),valves=segments.filter(isValve);
+   return '<p class="metricsLine">'+(oil?'Oil pipes: ':'Pipes: ')+(oil?(factory.oilDelivered??0):factory.pipeDelivered)+' '+(oil?'oil':'water')+' delivered · '+(oil?(factory.oilBursts??0):factory.pipeBursts)+' bursts'+(tanks.length?' · Tanks '+tanks.reduce((n,m)=>n+(m.pipeWater||0),0)+'/'+tanks.reduce((n,m)=>n+pipeCapacity(m),0)+' stored':'')+(valves.length?' · Valves '+valves.filter(m=>m.valveClosed).length+'/'+valves.length+' closed':'')+'</p>';
+  }).join('');
   const risks=(factory.structuralRisks||[]).slice(0,5),roofStats=risks.length?'<details class="operation faultGroup" data-fault="Roof stress" open><summary>Roof stress · '+risks.length+' nearby points</summary>'+risks.map(r=>'<button type="button" data-roof-focus="'+r.x+','+r.y+'">Roof '+r.x+', '+r.y+' · '+r.stress+'/255 stress</button>').join('')+'</details>':'';
   const supportCount=factory.machines.filter(m=>m.kind==='support').length;
   const markup=production+pipeStats+(supportCount?'<p class="metricsLine">Mine supports: '+supportCount+' installed</p>':'')+'<p class="metricsLine">'+(count?count+(count===1?' machine needs attention':' machines need attention'):risks.length?'Roof hazards detected':factory.machines.length?'No urgent bottlenecks':'Build a machine to start tracking bottlenecks')+'</p>'+roofStats+faults;
@@ -65,7 +69,7 @@ export function createOperations(factory,{notice,save,status,focusMachine,focusT
   const inventory=Object.entries(m.inventory).filter(([,count])=>count>0).map(([key,count])=>key.replaceAll('_',' ')+' '+count).join(', ');
   const parts=['Health '+(m.integrity??100)+'%',info.demand?info.demand+' power required':'No power required'];
   if(m.capacity)parts.push('Buffer '+info.used+'/'+m.capacity+(inventory?' ('+inventory+')':''));
-  if(info.pipeCapacity)parts.push('Water '+info.pipeWater+'/'+info.pipeCapacity+' · Pressure '+info.pipePressure+'/100');
+  if(info.pipeCapacity)parts.push(fluidName(m)+' '+info.pipeWater+'/'+info.pipeCapacity+' · Pressure '+info.pipePressure+'/100');
   if(info.valveAxis)parts.push('Valve '+(info.valveClosed?'closed · isolated':'open')+' · '+info.valveAxis);
   const dismantle=root.querySelector('[data-act=pipeDismantle]');if(dismantle)dismantle.disabled=info.pipeWater>0||info.pipePressure>0;
   if(info.supportRating!==undefined)parts.push('Load '+info.supportLoad+' / '+info.supportRating+' rating · Roof '+(info.supportRoof===null?'missing':info.supportRoof)+' · Foundation '+(info.supportFloor===null?'missing':info.supportFloor));
@@ -110,11 +114,11 @@ export function createOperations(factory,{notice,save,status,focusMachine,focusT
    const m=selection();
    root.innerHTML=m?card((CATALOG[m.kind]?.title||m.kind)+' · '+m.x+','+m.y,'','Repair machine','repair')+
     '<div class="operation"><strong id="machineCondition"></strong><small id="machineReadout"></small></div>'+
-    (ROTATABLE_MACHINES.has(m.kind)?card('Orientation',m.kind==='pipevalve'?'Two-port valve: '+((m.dir&1)?'vertical':'horizontal')+' axis; pause pump before rotating':'Turn directional machines clockwise','Rotate','rotate'):'')+
-    (m.kind==='pump'?card('Pump isolation',m.pumpClosed?'Pump stopped; line can depressurize.':'Pause pump before building or repairing a pipe network.',m.pumpClosed?'Resume pump':'Pause pump','pumpToggle'):'')+
-    (m.kind==='pipevalve'?card('Water valve',m.valveClosed?'Closed: both sides isolated; stored water retained.':'Open: flow and pressure join matching ports.',m.valveClosed?'Open valve':'Close valve','valveToggle'):'')+
-    (m.kind==='watertank'?card('Water reservoir','Stores actual water. Close downstream valve to fill; open discharge to drain. Full tanks stop relieving pressure.','',''):'')+
-    (isPipe(m)?card('Dismantle water segment','Empty and pressure zero only. Pause feeding pump. No refund.','Dismantle','pipeDismantle',m.pipeWater>0||m.pipePressure>0):''):
+    (ROTATABLE_MACHINES.has(m.kind)?card('Orientation',isValve(m)?'Two-port valve: '+((m.dir&1)?'vertical':'horizontal')+' axis; pause pump before rotating':'Turn directional machines clockwise','Rotate','rotate'):'')+
+    (isPump(m)?card('Pump isolation',m.pumpClosed?'Pump stopped; line can depressurize.':'Pause pump before building or repairing a pipe network.',m.pumpClosed?'Resume pump':'Pause pump','pumpToggle'):'')+
+    (isValve(m)?card(fluidName(m)+' valve',m.valveClosed?'Closed: both sides isolated; stored '+fluidName(m).toLowerCase()+' retained.':'Open: flow and pressure join matching ports.',m.valveClosed?'Open valve':'Close valve','valveToggle'):'')+
+    (isTank(m)?card(fluidName(m)+' reservoir','Stores actual '+fluidName(m).toLowerCase()+'. Close downstream valve to fill; open discharge to drain. Full tanks stop relieving pressure.','',''):'')+
+    (isPipe(m)?card('Dismantle '+fluidName(m).toLowerCase()+' segment','Empty and pressure zero only. Pause feeding pump. No refund.','Dismantle','pipeDismantle',m.pipeWater>0||m.pipePressure>0):''):
     card('Inspect a machine','Select Inspect and tap a machine on the map','','');
    updateInspector();
   }
@@ -130,8 +134,8 @@ export function createOperations(factory,{notice,save,status,focusMachine,focusT
    if(action==='sell')msg='Inventory sold for $'+factory.sell();
    if(action==='auto'){factory.autoSell=!factory.autoSell;msg='Auto-sell '+(factory.autoSell?'on':'off')}
    if(action==='repair')msg=selected?factory.repair(selected):'Select a machine first';
-   if(action==='pumpToggle'&&selection()?.kind==='pump'){selected.pumpClosed=!selected.pumpClosed;msg=selected.pumpClosed?'Pump paused':'Pump resumed'}
-   if(action==='valveToggle'&&selection()?.kind==='pipevalve')msg=factory.setValve(selected,!selected.valveClosed);
+   if(action==='pumpToggle'&&isPump(selection())){selected.pumpClosed=!selected.pumpClosed;msg=selected.pumpClosed?'Pump paused':'Pump resumed'}
+   if(action==='valveToggle'&&isValve(selection()))msg=factory.setValve(selected,!selected.valveClosed);
    if(action==='pipeDismantle'&&selection()){msg=factory.dismantlePipe(selected);if(!factory.machines.includes(selected))selected=null}
    if(action==='rotate')msg=factory.rotateMachine(selection())?'Rotated':'Machine cannot rotate';
    if(['valveToggle','pipeDismantle','pumpToggle','rotate','repair'].includes(action))refreshNetworks?.();

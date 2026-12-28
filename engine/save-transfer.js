@@ -1,4 +1,4 @@
-import {validateWaterNetworkSave} from '../js/pipes.js?v=0490';
+import {validateWaterNetworkSave} from '../js/pipes.js?v=0500';
 export function decodeFactorySave(text, cellCount, tileCount) {
  if (text.length > 2000000) throw new Error('Save text is too large');
  const data = JSON.parse(text);

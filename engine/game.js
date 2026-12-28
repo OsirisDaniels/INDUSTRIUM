@@ -2,32 +2,32 @@ import {cameraPose,clampPose,cameraView,applyCameraPose,screenToWorld,panPose,pi
 import {createTerrainSync} from './terrain-sync.js?v=0460';
 import {parseRenderLab,gameStorage,populateRenderFixture,seededCycle,canonicalRenderState,createRenderRecorder} from './render-lab-runtime.js?v=0470';
 import {createFramePump} from './frame-pump.js?v=0460';
-import {runMatchedBenchmark,benchmarkReport} from './matched-benchmark.js?v=0490';
-import {createSimulationCycle} from './simulation-cycle.js?v=0420';
+import {runMatchedBenchmark,benchmarkReport} from './matched-benchmark.js?v=0500';
+import {createSimulationCycle} from './simulation-cycle.js?v=0500';
 import {createProfiler} from './profiler.js?v=0390';
-import {decodeFactorySave} from './save-transfer.js?v=0490';
+import {decodeFactorySave} from './save-transfer.js?v=0500';
 import {createEngineerSprite} from './engineer-sprite.js?v=0480';
-import {createIndustrialSprites} from './sprites.js?v=0490';
+import {createIndustrialSprites} from './sprites.js?v=0500';
 import {createStructures} from './structures.js?v=0480';
 import {createHybrid} from './hybrid.js?v=0480';
-import {Autonomy} from './autonomy.js?v=0490';
+import {Autonomy} from './autonomy.js?v=0500';
 import {createPlayer} from './player.js?v=0480';
 import {LivingWorld} from './living.js?v=0231';
-import {Intelligence} from './intelligence.js?v=0490';
-import {createCore} from './core.js?v=0490';
+import {Intelligence} from './intelligence.js?v=0500';
+import {createCore} from './core.js?v=0500';
 import {createCoreUI} from './core-ui.js?v=0420';
 import {createPerformance} from './performance.js?v=0290';
 import {createSound} from './sound.js?v=0231';
 import {createGPUFluidEffects} from './gpu-fluid.js?v=0440';
-import {paintTerrain,drawMachines,drawPipeLinks,drawSupportLinks,drawAtmosphere,drawPlacement,drawMachineRoute} from './visuals.js?v=0490';
-import {createGameShell} from './shell.js?v=0490';
-import {createMigration} from './migration.js?v=0490';
+import {paintTerrain,drawMachines,drawPipeLinks,drawSupportLinks,drawAtmosphere,drawPlacement,drawMachineRoute} from './visuals.js?v=0500';
+import {createGameShell} from './shell.js?v=0500';
+import {createMigration} from './migration.js?v=0500';
 import {Dynamics} from './dynamics.js?v=0120';
-import {createOperations} from './operations.js?v=0490';
-import {isPipe,validateWaterNetworkSave} from '../js/pipes.js?v=0490';
+import {createOperations} from './operations.js?v=0500';
+import {isPipe,isValve,validateWaterNetworkSave} from '../js/pipes.js?v=0500';
 import {World,W,H,T,COLORS,REGIONS} from '../js/world.js?v=0242';
-import {Factory,PRICES,DEMAND,ROTATABLE_MACHINES,COLORS as MACHINE_COLORS} from '../js/factory.js?v=0490';
-import {CATALOG,unlocked,unlockHint} from '../js/catalog.js?v=0490';
+import {Factory,PRICES,DEMAND,ROTATABLE_MACHINES,COLORS as MACHINE_COLORS} from '../js/factory.js?v=0500';
+import {CATALOG,unlocked,unlockHint} from '../js/catalog.js?v=0500';
 
 // Phaser owns the game scene, graphics texture, camera, pointer input and update loop.
 // INDUSTRIUM's deterministic cellular physics and factory rules are kept as game systems.
@@ -57,7 +57,7 @@ const notice=s=>{
 };
 const materialNames=[['Sand',T.SAND],['Water',T.WATER],['Stone',T.STONE],['Ore',T.ORE],['Fire',T.FIRE],['Metal',T.METAL],['Steam',T.STEAM],['Wet Sand',T.WET_SAND],['Gold',T.GOLD],['Residue',T.RESIDUE],['Ash',T.BURNT_RESIDUE],['Ice',T.ICE],['Lava',T.LAVA],['Glass',T.GLASS],['Sandsoil',T.SANDSOIL],['Silt',T.SILT],['Oil',T.OIL],['Crystal',T.CRYSTAL],['Basalt',T.BASALT],['Acid',T.ACID],['Vapour',T.VAPOUR],['Snow',T.SNOW],['Artefact',T.ARTIFACT],['Obsidian',T.OBSIDIAN],['Fuel',T.FUEL],['Erase',T.AIR],['Dig',-1]];
 const restrictedMaterials=new Set([T.ORE,T.GOLD,T.WET_SAND,T.RESIDUE,T.BURNT_RESIDUE,T.OIL,T.CRYSTAL,T.FUEL,T.ARTIFACT]);
-const buildNames=['generator','drill','collector','furnace','solar','wind','storage','belt','pump','pipe','pipeoutlet','pipevalve','watertank','mixer','sifter','oilrig','distiller','combustor','battery','crystaldrill','surveyor','stabilizer','support','crusher','warehouse','deepdrill','refinery','hopper','kiln','press','filter','cooler','excavator','condenser','waterwheel'];
+const buildNames=['generator','drill','collector','furnace','solar','wind','storage','belt','pump','pipe','pipeoutlet','pipevalve','watertank','oilpump','oilpipe','oiloutlet','oilvalve','oiltank','mixer','sifter','oilrig','distiller','combustor','battery','crystaldrill','surveyor','stabilizer','support','crusher','warehouse','deepdrill','refinery','hopper','kiln','press','filter','cooler','excavator','condenser','waterwheel'];
 let livePump=null,liveStep=0,liveFrameMeasure=null,asyncSimWork=0,asyncMeasured=0,workerWakeBase=0;
 const performanceNow=()=>performance.now(),profiler=createProfiler(),terrainSync=createTerrainSync({onReady:()=>livePump?.wake()});
 const cycle=createSimulationCycle({dynamics,hybrid,structures,factory,autonomy,living,intelligence,core,hooks:{
@@ -307,7 +307,7 @@ function refreshBuildControls(){
  $('buildConfirm').disabled=!!reason;
  $('buildStatus').textContent=reason||((CATALOG[building]?.title||building)+' · $'+PRICES[building]);
  $('buildRotate').hidden=!ROTATABLE_MACHINES.has(building);
- $('buildRotate').textContent=building==='pipevalve'?'Axis '+((buildDirection&1)?'↕ vertical':'↔ horizontal'):'Rotate '+['→','↓','←','↑'][buildDirection];
+ $('buildRotate').textContent=isValve({kind:building})?'Axis '+((buildDirection&1)?'↕ vertical':'↔ horizontal'):'Rotate '+['→','↓','←','↑'][buildDirection];
 }
 function placeBuilding(p){
  const result=factory.place(building,p.x,p.y,buildDirection);
@@ -327,7 +327,7 @@ function interact(pointer){
  if(mode==='walk'){player.walkTo(p.x);sound.play('select');return}
  if(mode==='inspect'){sound.play('inspect');const m=factory.machines.find(m=>m.x===p.x&&m.y===p.y)||factory.machineAt(p.x,p.y);operations?.inspect(m);if(m){coreUI?.hide();shell?.openSheet('industry',true)}updateMachineInspector();notice(m?(CATALOG[m.kind]?.title||m.kind)+' · '+(m.lastAction||'Ready')+' · Health '+(m.integrity??100)+'%':world.region(p.x).title+' · material '+world.at(p.x,p.y));return}
  if(mode==='build'){
-  if(isPipe({kind:building}))Object.assign(p,factory.snapPipeCell(p.x,p.y));
+  if(isPipe({kind:building}))Object.assign(p,factory.snapPipeCell(p.x,p.y,building));
   if(pointer.wasTouch){buildCell=p;refreshBuildControls()}
   else placeBuilding(p);
  }
