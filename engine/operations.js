@@ -1,5 +1,5 @@
 // Operations UI is isolated from the Phaser rendering scene.
-import {ROTATABLE_MACHINES} from '../js/factory.js?v=0330';
+import {ROTATABLE_MACHINES} from '../js/factory.js?v=0360';
 import {CATALOG} from '../js/catalog.js?v=080-frontiers-final';
 const $=id=>document.getElementById(id);
 const research={drill:['Extraction',30],refining:['Metallurgy',40],energy:['Generation',45],sifting:['Separation',40],logistics:['Logistics',55],survey:['Geology',60],petro:['Petrochemistry',75],grid:['Power grid',65],stability:['Hazard control',90]};
@@ -73,7 +73,7 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
   }else if(tab==='research'){
    root.innerHTML='<div class="metricsLine">'+factory.rp+' research points available</div>'+Object.entries(research).map(([key,[title,base]])=>{const lv=factory.up[key]||0,cost=base*(lv+1);return card(title+' · Level '+lv+'/5',lv>=5?'Fully researched':'Next upgrade: '+cost+' RP',lv>=5?'Complete':'Research','research:'+key,lv>=5||factory.rp<cost)}).join('');
   }else if(tab==='market'){
-   root.innerHTML='<div class="metricsLine">Market ×'+factory.market.toFixed(2)+' · Debt $'+factory.debt+' · Revenue $'+factory.revenue+'</div><div class="inventory">'+[['Ore',factory.ore],['Metal',factory.metal],['Gold',factory.gold],['Quartz',factory.crystal],['Oil',factory.oil],['Fuel',factory.fuel]].map(([k,v])=>'<span>'+k+': <b>'+v+'</b></span>').join('')+'</div>'+card('Inventory sales','Sell all inventory at the current market price','Sell inventory','sell')+card('Auto-sell',factory.autoSell?'Enabled':'Disabled',factory.autoSell?'Disable':'Enable','auto');
+   root.innerHTML='<div class="metricsLine">Market ×'+factory.market.toFixed(2)+' · Debt $'+factory.debt+' · Revenue $'+factory.revenue+'</div><div class="inventory">'+[['Ore',factory.ore],['Metal',factory.metal],['Gold',factory.gold],['Quartz',factory.crystal],['Oil',factory.oil],['Fuel',factory.fuel]].map(([k,v])=>'<span>'+k+': <b>'+v+'</b></span>').join('')+'</div>'+card('Inventory sales','Sell all inventory at the current market price','Sell inventory','sell')+card('Auto-sell',factory.autoSell?'Enabled':'Disabled',factory.autoSell?'Disable':'Enable','auto')+'<h4>Supply contracts</h4><p class="metricsLine">Deliver a fixed quantity for a fixed price. Offers refresh every 90 factory cycles. Auto-sell may use stock before delivery.</p><button data-act="refresh" type="button">Refresh offers</button>'+factory.supplyOffers().map(o=>card(o.quantity+' '+o.label,'Inventory '+o.available+' · Gross $'+o.gross+' · Closes in '+(o.expires-factory.cycle)+' cycles',o.delivered?'Delivered':'Deliver','supply:'+o.id,o.delivered||o.available<o.quantity)).join('');
   }else{
    const m=selection();
    root.innerHTML=m?card((CATALOG[m.kind]?.title||m.kind)+' · '+m.x+','+m.y,'','Repair machine','repair')+
@@ -83,9 +83,11 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
    updateInspector();
   }
   root.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>{
-   const [action,key]=b.dataset.act.split(':');let msg='';
+   const [action,...detail]=b.dataset.act.split(':');const key=detail.join(':');let msg='';
+   if(action==='refresh'){render();return}
    if(action==='claim')msg=factory.claim(key)||'Not ready';
    if(action==='research'){const level=factory.up[key]||0,base=research[key]?.[1],cost=base*(level+1);if(base&&level<5&&factory.rp>=cost){factory.rp-=cost;factory.up[key]++;msg='Research upgraded: '+research[key][0]}else msg='Not enough RP'}
+   if(action==='supply')msg=factory.deliverSupply(key);
    if(action==='sell')msg='Inventory sold for $'+factory.sell();
    if(action==='auto'){factory.autoSell=!factory.autoSell;msg='Auto-sell '+(factory.autoSell?'on':'off')}
    if(action==='repair')msg=selected?factory.repair(selected):'Select a machine first';

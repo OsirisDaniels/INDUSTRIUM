@@ -1,11 +1,11 @@
 // Alpha 0.23: INDUSTRIUM CORE command centre and resource-aware automation policies.
-export function createCoreUI({core,living,intelligence,autonomy,factory,notice,save,sound}){
+export function createCoreUI({core,living,intelligence,autonomy,factory,notice,save,sound,focusMachine}){
  const $=id=>document.getElementById(id),body=$('coreBody'),main=$('operationsBody'),loan=$('borrow');
  let open=false,selected=null;
  const escape=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
  function render(){
   if(!open)return;const s=core.snapshot(),e=escape,scroll=body.closest('.sheetBody'),scrollTop=scroll?.scrollTop||0;
-  const cards=s.issues.length?s.issues.map(i=>'<article class="coreAlert priority'+i.priority+'"><strong>'+e(i.label)+'</strong><p>'+e(i.detail)+'</p><small>'+e(i.action)+'</small></article>').join(''):'<p class="coreGood">No significant factory issues detected.</p>';
+  const cards=s.issues.length?s.issues.map(i=>'<article class="coreAlert priority'+i.priority+'"><strong>'+e(i.label)+'</strong><p>'+e(i.detail)+'</p><small>'+e(i.action)+'</small>'+(i.location?'<button type="button" data-core-focus="'+e(i.location.x)+','+e(i.location.y)+'">Inspect machine</button>':'')+'</article>' ).join(''):'<p class="coreGood">No significant factory issues detected.</p>';
   const regions=s.weather.map(r=>'<div class="coreRegion"><strong>'+e(r.region)+'</strong><span>'+e(r.weather)+(r.front?' · FRONT':'')+'</span><small>'+r.industry+' machines · Humidity '+Math.round(r.humidity||0)+'% · Impact '+r.damage+'/100</small></div>').join('');
   const logs=s.alerts.map(a=>'<li>'+e(a.message)+'</li>').join('');
   const history=s.history.map(a=>'<li>Cycle '+a.cycle+' · '+e(a.message)+'</li>').join('');
@@ -33,6 +33,7 @@ export function createCoreUI({core,living,intelligence,autonomy,factory,notice,s
   $('coreMachine').onchange=e=>{selected=e.target.value===''?null:Number(e.target.value);diagnostic()};
   $('coreService').onclick=()=>{const m=selected===null?null:factory.machines[selected];notice(intelligence.service(m));sound?.play('repair');core.refresh();save();render()};
   $('coreRepair').onclick=()=>{const m=selected===null?null:factory.machines[selected];notice(m?factory.repair(m):'Choose a machine');sound?.play('repair');core.refresh();save();render()};
+  for(const button of body.querySelectorAll('[data-core-focus]'))button.onclick=()=>{const [x,y]=button.dataset.coreFocus.split(',').map(Number);const m=factory.machines.find(m=>m.x===x&&m.y===y);if(m)focusMachine(m);else notice('Machine no longer present')};
   diagnostic();if(scroll)scroll.scrollTop=scrollTop;
  }
  function diagnostic(){const d=$('coreDiagnostic'),m=selected===null?null:factory.machines[selected];if(!d)return;const s=intelligence.diagnostics(m);d.textContent=s?'Health '+s.health+'% · Wear '+s.wear+'% · Heat '+s.heat+' · '+s.power+' · '+s.safety+(m.autoHold?' · AUTO STANDBY':'')+' · '+s.action:'Choose a machine to inspect its actual condition.'}

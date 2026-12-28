@@ -73,3 +73,9 @@ Profile the full simulation, then test worker-owned physics using transferable s
 6. Every new physics rule has deterministic test fixtures and a bounded work budget.
 
 **Status (Alpha 0.35):** Stages 1–3 have initial implementations; Stage 4 includes camera-aware rendering and the first runtime machine sprite atlas. Stage 5 remains planned. Pipe failures, advanced structural supports, authored sprite assets and GPU shaders remain unfinished. Android gameplay and FPS require device validation.
+
+## Alpha 0.36 preview
+- Fix persisted sprite preference; save immediately on confirmed construction and on page visibility transitions.
+- One-tap CORE from the HUD; machine-specific recommendations link to the existing inspector.
+- Market delivery offers rotate every 90 factory cycles, pay a fixed gross amount, deduct stock, respect loan repayment, and record deliveries in the existing factory save. No automatic acceptance or new save slot.
+- Browser preview tests are separate from Android installation. The original release must retain its signing identity for native upgrades.

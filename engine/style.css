@@ -256,3 +256,16 @@ body:has(.gameSheet:not([hidden])) :is(.cameraRail,.joyPad,.jumpBtn) {
 
 .faultGroup summary { cursor:pointer; padding:8px 0; font-weight:700; }
 .faultGroup button { display:block; width:100%; min-height:44px; text-align:left; margin-top:5px; }
+
+/* Mobile factory assistant */
+.hudActions #coreOpen { background:#1c4742; border-color:#518679; color:#c7ffe6; }
+.coreAlert [data-core-focus] { display:block; margin-top:9px; width:100%; min-height:44px; text-align:left; }
+@media(max-width:370px){.hudActions button{padding:0 7px}.brand strong{font-size:12px}.brand small{font-size:9px}}
+
+.playerHud { width:max-content; }
+.playerHud #playerStatus { white-space:nowrap; }
+@media(max-width:340px){.playerHud{gap:5px}.playerHud #playerStatus{white-space:normal}}
+@media(max-width:620px) {
+ [data-section="industry"]>.tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); overflow:visible; gap:5px; }
+ [data-section="industry"]>.tabs button { min-width:0; padding:5px 3px; font-size:11px; }
+}
