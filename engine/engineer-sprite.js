@@ -1,30 +1,54 @@
-// Alpha 0.28: procedural engineer animation, no external assets.
+// Authored 32×40 engineer atlas: three outfits, six walk poses and directional flight.
+export const OUTFITS={
+ engineer:{coat:'#75cba7',shade:'#3c8576',helmet:'#e8cf83',glint:'#fff1b4'},
+ surveyor:{coat:'#86bce7',shade:'#4d779f',helmet:'#b4d8ed',glint:'#e7faff'},
+ mechanic:{coat:'#e4b778',shade:'#a77a4b',helmet:'#d89c61',glint:'#ffe3aa'}
+};
+export const POSES=['idle','walk','rise','fall','hurt'];
+export const FRAMES=6;
+export function engineerFrame(r,style,state,f){
+ const o=OUTFITS[style]||OUTFITS.engineer,walk=state==='walk',air=state==='rise'||state==='fall';
+ const phase=walk?[-3,-2,1,3,2,-1][f]:0, bob=walk?[0,-1,0,0,-1,0][f]:state==='rise'?-2:state==='fall'?1:state==='idle'&&f===3?1:0;
+ const bodyY=18+bob,headY=6+bob,hurt=state==='hurt';
+ // Rear leg and arm are darker to read clearly against the foreground silhouette.
+ r(12-phase,27+bob,4,air?6:8,'#294653');r(11-phase,air?33+bob:35,6,3,'#122d3b');
+ r(8,bodyY+2+phase,4,9,'#ad895d');r(8,bodyY+7+phase,4,3,'#d2bd91');
+ r(10,bodyY,12,12,'#163846');r(11,bodyY+1,10,10,hurt?'#d47772':o.coat);
+ r(11,bodyY+2,3,7,o.shade);r(11,bodyY+9,10,2,'#e7c989');
+ // Utility pack, high-vis stripe, and forward tool arm.
+ r(7,bodyY+1,4,9,'#406371');r(7,bodyY+2,2,6,'#8da9a5');
+ r(21,bodyY+2-phase-(air?3:0),4,8,'#c59d6b');r(22,bodyY+7-phase-(air?3:0),4,3,'#e6cda0');
+ r(17+phase,27+bob,4,air?5:8,'#557482');r(16+phase,air?32+bob:35,7,3,'#1c3541');
+ r(12,headY+4,10,9,'#d9ae78');r(10,headY+1,14,6,o.helmet);r(12,headY,9,2,o.glint);r(9,headY+6,16,2,o.glint);
+ r(14,headY+8,10,5,'#17303c');r(20,headY+9,3,2,hurt?'#ff9586':'#9fe8e9');
+ if(style==='surveyor')r(8,headY+5,2,3,'#96f2d9');
+ if(style==='mechanic')r(8,bodyY+4,3,3,'#e8c56e');
+}
+export function engineerPose(player,time,previousY,hurtUntil,quality){
+ const state=time<hurtUntil?'hurt':!player.grounded?(player.y<previousY?'rise':'fall'):player.moving?'walk':'idle';
+ const slow=quality==='Fast'||quality==='Ultra';
+ const f=state==='walk'?(slow?Math.floor(time/180)%3*2:Math.floor(time/95)%FRAMES):state==='idle'?(slow?0:Math.floor(time/480)%FRAMES):state==='hurt'?Math.floor(time/120)%2:0;
+ return {state,frame:f,style:OUTFITS[player.style]?player.style:'engineer'};
+}
 export function createEngineerSprite(scene,player){
- const key='engineer-028',styles=['engineer','surveyor','mechanic'],states=['idle','walk','jump','hurt'];
+ const key='engineer-043',styles=Object.keys(OUTFITS);
  if(!scene.textures.exists(key)){
-  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=40*12;
+  const canvas=document.createElement('canvas');canvas.width=32*FRAMES;canvas.height=40*styles.length*POSES.length;
   const c=canvas.getContext('2d');if(!c)return null;
-  const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
-  for(let s=0;s<3;s++)for(let a=0;a<4;a++)for(let f=0;f<4;f++){
-   const x=f*32,y=(s*4+a)*40,step=a===1?Math.sin(f*Math.PI/2)*3:0;
-   rect(x+11+step,y+28,4,8,'#355464');rect(x+17-step,y+28,4,8,'#355464');
-   rect(x+10,y+17,12,13,a===3?'#e18380':['#7cdfb7','#79baff','#f0bd72'][s]);
-   rect(x+8,y+18+step,3,10,'#cfa468');rect(x+22,y+18-step,3,10,'#cfa468');
-   rect(x+11,y+7-(a===2?2:0),11,12,'#f4b96e');
-   rect(x+9,y+5-(a===2?2:0),15,6,'#f9df9b');
-   rect(x+13,y+11-(a===2?2:0),9,4,'#17303c');
-   rect(x+18,y+12-(a===2?2:0),3,2,'#98f5fa');
+  for(let s=0;s<styles.length;s++)for(let a=0;a<POSES.length;a++)for(let f=0;f<FRAMES;f++){
+   const x=f*32,y=(s*POSES.length+a)*40;
+   engineerFrame((rx,ry,w,h,color)=>{c.fillStyle=color;c.fillRect(x+rx,y+ry,w,h)},styles[s],POSES[a],f)
   }
   const tex=scene.textures.addCanvas(key,canvas);
-  for(let s=0;s<3;s++)for(let a=0;a<4;a++)for(let f=0;f<4;f++)tex.add(styles[s]+'-'+states[a]+'-'+f,0,f*32,(s*4+a)*40,32,40);
+  for(let s=0;s<styles.length;s++)for(let a=0;a<POSES.length;a++)for(let f=0;f<FRAMES;f++)tex.add(styles[s]+'-'+POSES[a]+'-'+f,0,f*32,(s*POSES.length+a)*40,32,40);
  }
  const sprite=scene.add.image(0,0,key,'engineer-idle-0').setDepth(8);
- let previousHealth=player.health,hurtUntil=0;
- function update(time){
-  if(player.health<previousHealth)hurtUntil=time+400;previousHealth=player.health;
-  const state=time<hurtUntil?'hurt':!player.grounded?'jump':player.moving?'walk':'idle';
-  const frame=state==='walk'?Math.floor(time/110)%4:state==='idle'?Math.floor(time/600)%4:0;
-  sprite.setFrame(player.style+'-'+state+'-'+frame).setPosition(player.x*4,player.y*4-17).setFlipX(player.face<0);
+ let previousHealth=player.health,previousY=player.y,hurtUntil=0;
+ function update(time,quality='Balanced'){
+  if(player.health<previousHealth)hurtUntil=time+400;else if(time<hurtUntil-400)hurtUntil=0;
+  previousHealth=player.health;
+  const {state,frame,style}=engineerPose(player,time,previousY,hurtUntil,quality);previousY=player.y;
+  sprite.setFrame(style+'-'+state+'-'+frame).setPosition(player.x*4,player.y*4-17).setFlipX(player.face<0);
  }
  return{update,destroy:()=>sprite.destroy()};
 }

@@ -1,6 +1,7 @@
 // Alpha 0.27: procedural Phaser sprite-atlas for industrial machinery.
 // The hand-drawn machine frames share the existing runtime texture atlas.
-import {machineArt,isMachineAnimating} from "./machine-art.js?v=0340";
+import {machineArt,isMachineAnimating} from "./machine-art.js?v=0430";
+import {ROTATABLE_MACHINES} from '../js/factory.js?v=0420';
 const customKinds=Object.keys(machineArt);
 const thermal=new Set(['furnace','kiln','combustor','refinery','distiller']);
 const mining=new Set(['drill','deepdrill','crystaldrill','excavator','oilrig']);
@@ -9,7 +10,7 @@ const energy=new Set(['generator','wind','waterwheel','battery']);
 const groups=['thermal','mining','transport','energy','general'];
 const colors={thermal:0xe98665,mining:0xe3b66b,transport:0x74c9ce,energy:0x89e3b5,general:0xb4b7d5};
 export function createIndustrialSprites(scene,factory){
- const atlasKey='industrium-industrial-034';
+ const atlasKey='industrium-industrial-043';
  if(!scene.textures.exists(atlasKey)){
   const g=scene.make.graphics({x:0,y:0},false);
   const atlas=document.createElement('canvas');atlas.width=32*5;atlas.height=32*(groups.length+customKinds.length);
@@ -58,9 +59,9 @@ export function createIndustrialSprites(scene,factory){
    let sp=sprites.get(id);if(!sp){sp=scene.add.image(0,0,atlasKey,'general-0').setDepth(5);sprites.set(id,sp)}
    const active=!m.autoHold&&!m.safetyHold&&m.integrity!==0;
    const custom=Object.hasOwn(machineArt,m.kind);
-   const moving=active&&(!custom||isMachineAnimating(m,power));
-   const frame=moving?Math.floor(time/(fast?360:145)+i)%4+(custom?1:0):0;
-   const angle=m.kind==='belt'||m.kind==='pump'||m.kind==='pipeoutlet'?(m.dir&3)*90:0;
+   const moving=active&&(!custom||isMachineAnimating(m,m.kind==='waterwheel'?{...power,waterFlow:factory.flowing(m.x,m.y)}:power));
+   const frame=moving?(fast?(Math.floor(time/400+i)%2)*2:Math.floor(time/145+i)%4)+(custom?1:0):0;
+   const angle=ROTATABLE_MACHINES.has(m.kind)?(m.dir&3)*90:0;
    sp.setFrame((custom?m.kind:typeOf(m.kind))+'-'+frame).setPosition(m.x*4,m.y*4).setAngle(angle).setScale(m.kind==='support'?.45:m.kind==='pipe'?.5:m.kind==='pipeoutlet'?.7:1).setAlpha(active?.96:.55).setVisible(true);
    if(m.integrity!=null&&m.integrity<35)sp.setTint(0xff9b86);else if(m.pipePressure>=60)sp.setTint(0xffc275);else sp.clearTint();
   }

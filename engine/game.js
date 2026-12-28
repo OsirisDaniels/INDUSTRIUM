@@ -2,8 +2,8 @@ import {createTerrainSync} from './terrain-sync.js?v=0400';
 import {createSimulationCycle} from './simulation-cycle.js?v=0420';
 import {createProfiler} from './profiler.js?v=0390';
 import {decodeFactorySave} from './save-transfer.js?v=0350';
-import {createEngineerSprite} from './engineer-sprite.js?v=0280';
-import {createIndustrialSprites} from './sprites.js?v=0420';
+import {createEngineerSprite} from './engineer-sprite.js?v=0430';
+import {createIndustrialSprites} from './sprites.js?v=0430';
 import {createStructures} from './structures.js?v=0420';
 import {createHybrid} from './hybrid.js?v=0280';
 import {Autonomy} from './autonomy.js?v=0233';
@@ -358,7 +358,7 @@ function startPhaser(){
 
    this.input.addPointer(2);
    renderTerrain();renderMachines();
-   if(engineerSprite)engineerSprite.update(0);else player.draw(playerGraphics,0);
+   if(engineerSprite)engineerSprite.update(0,perfController.name);else player.draw(playerGraphics,0);
    status();
    $('loading').classList.add('hide');
    $('engine').textContent='Phaser '+Phaser.VERSION+' · '+(this.game.renderer.type===Phaser.WEBGL?'WebGL':'Canvas');
@@ -388,7 +388,7 @@ function startPhaser(){
    const wasGrounded=player.grounded,oldHealth=player.health;if(player.step(delta))sound.play('jump');if(!wasGrounded&&player.grounded)sound.play('land');if(player.health<oldHealth&&time-lastHazardSound>3200){sound.play('warning');lastHazardSound=time}
    if(mode==='walk'&&player.moving&&time-lastFootstep>320){lastFootstep=time;sound.play('footstep')}
    if(player.follow){camera.centerOn(Phaser.Math.Linear(camera.midPoint.x,player.x*SCALE,.12),Phaser.Math.Linear(camera.midPoint.y,player.y*SCALE-40,.12));clampCamera()}
-   if(time-lastPlayerDraw>45){if(engineerSprite)engineerSprite.update(time);else player.draw(playerGraphics,time);lastPlayerDraw=time}
+   if(time-lastPlayerDraw>45){if(engineerSprite)engineerSprite.update(time,perfController.name);else player.draw(playerGraphics,time);lastPlayerDraw=time}
    acc=Math.min(acc+Math.min(delta,100),200);
    const cfg=perfController.config(batterySaver),step=cfg.simStep;let count=0;
    let measured=0;
