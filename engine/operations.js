@@ -1,5 +1,5 @@
 // Operations UI is isolated from the Phaser rendering scene.
-import {ROTATABLE_MACHINES} from '../js/factory.js?v=0360';
+import {ROTATABLE_MACHINES} from '../js/factory.js?v=0370';
 import {CATALOG} from '../js/catalog.js?v=080-frontiers-final';
 const $=id=>document.getElementById(id);
 const research={drill:['Extraction',30],refining:['Metallurgy',40],energy:['Generation',45],sifting:['Separation',40],logistics:['Logistics',55],survey:['Geology',60],petro:['Petrochemistry',75],grid:['Power grid',65],stability:['Hazard control',90]};
@@ -65,6 +65,14 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
   const text=parts.join(' · ');
   if(detail.textContent!==text)detail.textContent=text;
  }
+ function supplyBoard(){
+  const plan=factory.productionAdvice(),rep=factory.supplyReputation();
+  const progress=plan?Math.min(100,Math.floor(plan.available/plan.quantity*100)):0;
+  const planMarkup=plan?'<div class="productionPlan"><span class="eyebrow">ACTIVE PRODUCTION TARGET</span><strong>'+esc(plan.quantity+' '+plan.label)+'</strong><div class="planProgress"><i style="width:'+progress+'%"></i></div><p>'+Math.min(plan.available,plan.quantity)+' / '+plan.quantity+' reserved · '+plan.cyclesLeft+' cycles remaining</p><p>'+esc(plan.advice)+'</p><div class="planActions"><button data-act="planAuto">'+(plan.auto?'Auto-delivery ON':'Enable auto-delivery')+'</button><button data-act="planCancel">Cancel target</button></div></div>':'<div class="productionPlan"><strong>Set a production target</strong><p>Choose a contract below. The factory will reserve stock even when auto-sell is on. You can optionally automate delivery.</p></div>';
+  const offers=factory.supplyOffers().map(o=>'<div class="operation"><strong>'+esc((o.bulk?'BULK · ':'')+o.quantity+' '+o.label)+'</strong><small>Inventory '+o.available+' · Gross $'+o.gross+' · Closes in '+(o.expires-factory.cycle)+' cycles</small><div class="planActions"><button data-act="supply:'+esc(o.id)+'" '+(o.delivered||o.available<o.quantity?'disabled':'')+'>'+(o.delivered?'Delivered':'Deliver')+'</button><button data-act="plan:'+esc(o.id)+'" '+(o.delivered||plan?'disabled':'')+'>'+(plan?.id===o.id?'Target active':'Set target')+'</button></div></div>').join('');
+  const history=factory.supplyHistory.map(h=>'<li>'+esc(h.quantity+' '+h.label)+' · $'+h.net+' net</li>').join('');
+  return '<h4>Supply contracts</h4>'+planMarkup+'<div class="supplierRank"><strong>'+esc(rep.tier)+'</strong><span>'+rep.delivered+' delivered · $'+rep.revenue+' gross revenue</span><small>'+(rep.next?rep.next-rep.delivered+' deliveries to next rank':'Highest supplier rank')+' · '+(rep.bulkTier?'Bulk contracts unlocked':'Bulk orders unlock after 3 deliveries, next market round')+' · '+rep.expired+' expired</small></div><button data-act="refresh" type="button">Refresh offers</button>'+offers+'<h4>Delivery history</h4><ul class="coreLog">'+(history||'<li>No deliveries yet.</li>')+'</ul>';
+ }
  function render(){
   for(const name of tabs)$('tab'+name).classList.toggle('active',tab===name.toLowerCase());
   if(tab==='overview'){lastOverviewMarkup='';updateOverview();return}
@@ -73,7 +81,7 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
   }else if(tab==='research'){
    root.innerHTML='<div class="metricsLine">'+factory.rp+' research points available</div>'+Object.entries(research).map(([key,[title,base]])=>{const lv=factory.up[key]||0,cost=base*(lv+1);return card(title+' · Level '+lv+'/5',lv>=5?'Fully researched':'Next upgrade: '+cost+' RP',lv>=5?'Complete':'Research','research:'+key,lv>=5||factory.rp<cost)}).join('');
   }else if(tab==='market'){
-   root.innerHTML='<div class="metricsLine">Market ×'+factory.market.toFixed(2)+' · Debt $'+factory.debt+' · Revenue $'+factory.revenue+'</div><div class="inventory">'+[['Ore',factory.ore],['Metal',factory.metal],['Gold',factory.gold],['Quartz',factory.crystal],['Oil',factory.oil],['Fuel',factory.fuel]].map(([k,v])=>'<span>'+k+': <b>'+v+'</b></span>').join('')+'</div>'+card('Inventory sales','Sell all inventory at the current market price','Sell inventory','sell')+card('Auto-sell',factory.autoSell?'Enabled':'Disabled',factory.autoSell?'Disable':'Enable','auto')+'<h4>Supply contracts</h4><p class="metricsLine">Deliver a fixed quantity for a fixed price. Offers refresh every 90 factory cycles. Auto-sell may use stock before delivery.</p><button data-act="refresh" type="button">Refresh offers</button>'+factory.supplyOffers().map(o=>card(o.quantity+' '+o.label,'Inventory '+o.available+' · Gross $'+o.gross+' · Closes in '+(o.expires-factory.cycle)+' cycles',o.delivered?'Delivered':'Deliver','supply:'+o.id,o.delivered||o.available<o.quantity)).join('');
+   root.innerHTML='<div class="metricsLine">Market ×'+factory.market.toFixed(2)+' · Debt $'+factory.debt+' · Revenue $'+factory.revenue+'</div><div class="inventory">'+[['Ore',factory.ore],['Metal',factory.metal],['Gold',factory.gold],['Quartz',factory.crystal],['Oil',factory.oil],['Fuel',factory.fuel]].map(([k,v])=>'<span>'+k+': <b>'+v+'</b></span>').join('')+'</div>'+card('Inventory sales','Sell unreserved inventory at the current market price','Sell inventory','sell')+card('Auto-sell',factory.autoSell?'Enabled':'Disabled',factory.autoSell?'Disable':'Enable','auto')+supplyBoard();
   }else{
    const m=selection();
    root.innerHTML=m?card((CATALOG[m.kind]?.title||m.kind)+' · '+m.x+','+m.y,'','Repair machine','repair')+
@@ -88,11 +96,14 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
    if(action==='claim')msg=factory.claim(key)||'Not ready';
    if(action==='research'){const level=factory.up[key]||0,base=research[key]?.[1],cost=base*(level+1);if(base&&level<5&&factory.rp>=cost){factory.rp-=cost;factory.up[key]++;msg='Research upgraded: '+research[key][0]}else msg='Not enough RP'}
    if(action==='supply')msg=factory.deliverSupply(key);
+   if(action==='plan')msg=factory.planSupply(key);
+   if(action==='planCancel')msg=factory.cancelProductionPlan();
+   if(action==='planAuto')msg=factory.setPlanAuto(!factory.productionPlan?.auto);
    if(action==='sell')msg='Inventory sold for $'+factory.sell();
    if(action==='auto'){factory.autoSell=!factory.autoSell;msg='Auto-sell '+(factory.autoSell?'on':'off')}
    if(action==='repair')msg=selected?factory.repair(selected):'Select a machine first';
    if(action==='rotate')msg=factory.rotateMachine(selection())?'Rotated':'Machine cannot rotate';
-   notice(msg);status();render();save();
+   notice(msg);status();render();save();if(action==='plan')root.querySelector('.productionPlan')?.scrollIntoView({block:'start'});
   });
  }
  for(const name of tabs)$('tab'+name).onclick=()=>{tab=name.toLowerCase();render()};

@@ -269,3 +269,13 @@ body:has(.gameSheet:not([hidden])) :is(.cameraRail,.joyPad,.jumpBtn) {
  [data-section="industry"]>.tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); overflow:visible; gap:5px; }
  [data-section="industry"]>.tabs button { min-width:0; padding:5px 3px; font-size:11px; }
 }
+
+/* Production management: responsive target, progress and supplier rank. */
+.productionPlan,.supplierRank { border:1px solid #426d64; background:linear-gradient(135deg,#183a35,#14262e); padding:12px; border-radius:12px; display:grid; gap:7px; min-width:0; }
+.productionPlan p,.productionPlan small,.supplierRank small { font-size:12px; color:#bcd8d0; margin:0; line-height:1.45; overflow-wrap:anywhere; }
+.productionPlan strong,.supplierRank strong { color:#d6ffeb; font-size:15px; }
+.productionPlan button,.planActions button { min-height:44px; white-space:normal; }
+.planProgress { background:#091a20; height:10px; border-radius:6px; overflow:hidden; }
+.planProgress i { display:block; height:100%; background:linear-gradient(90deg,#3b927d,#91efbd); }
+.planActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.supplierRank span { color:#d4eee5; font-size:12px; }

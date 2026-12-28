@@ -79,3 +79,9 @@ Profile the full simulation, then test worker-owned physics using transferable s
 - One-tap CORE from the HUD; machine-specific recommendations link to the existing inspector.
 - Market delivery offers rotate every 90 factory cycles, pay a fixed gross amount, deduct stock, respect loan repayment, and record deliveries in the existing factory save. No automatic acceptance or new save slot.
 - Browser preview tests are separate from Android installation. The original release must retain its signing identity for native upgrades.
+
+## Alpha 0.37 gameplay preview
+- Select an actual market supply offer as a production target. The selected resource is reserved against manual or automatic inventory sales up to the target quantity.
+- CORE tracks the remaining quantity, expiry, and advice based on installed machines and their actual diagnostics. Auto-delivery is optional, only for the selected order, with normal contract settlement/loan repayment.
+- Cancel or let a plan expire to release reserved stock; no fee. A persistent track record, delivery history and supplier reputation unlock bulk contracts at the next market round after 3, 8 and 20 deliveries.
+- Existing saves default to no active order and no historical supply reputation; no change to the existing save key.

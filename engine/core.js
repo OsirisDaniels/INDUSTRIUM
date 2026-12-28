@@ -1,5 +1,5 @@
 // Alpha 0.20: local deterministic factory intelligence. No network or external AI.
-import {DEMAND} from '../js/factory.js?v=0233';
+import {DEMAND} from '../js/factory.js?v=0370';
 const title=s=>s.charAt(0).toUpperCase()+s.slice(1);
 export function createCore(factory,dynamics,living,intelligence){
  let lastCycle=-1,cached=[],samples=[];
@@ -36,6 +36,6 @@ export function createCore(factory,dynamics,living,intelligence){
  const efficiency=all.length?Math.round(working/all.length*100):0;
  const powerHeadroom=Math.max(0,p.production-p.use);
  const forecast={ore:estimate('mined'),metal:estimate('refined'),transport:estimate('automated')};
- return{machines:all.length,working,efficiency,powerHeadroom,groups,forecast,power:p.production,powerUse:p.use,credits:factory.credits,issues:analyse(),weather:living.summary(),alerts:intelligence.alerts.slice(0,6),history:living.history.slice(0,8)}}
+ return{productionPlan:factory.productionAdvice(),machines:all.length,working,efficiency,powerHeadroom,groups,forecast,power:p.production,powerUse:p.use,credits:factory.credits,issues:analyse(),weather:living.summary(),alerts:intelligence.alerts.slice(0,6),history:living.history.slice(0,8)}}
  return{analyse,snapshot,observe,reset,refresh(){lastCycle=-1}};
 }

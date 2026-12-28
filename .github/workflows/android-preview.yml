@@ -14,7 +14,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify business logic
-        run: node tests/alpha036.test.mjs
+        run: |
+          node tests/alpha036.test.mjs
+          node tests/alpha037.test.mjs
       - name: Prepare Android SDK
         shell: bash
         run: |

@@ -31,7 +31,7 @@ const GOALS=[
  {id:'sciencefrontier',title:'Research pioneer',detail:'Purchase ten industrial research upgrades',reward:1200,rp:80,test:f=>Object.values(f.up).reduce((n,v)=>n+v,0)>=10}
 ];
 export class Factory{
- constructor(world){this.world=world;this.machines=[];this.credits=600;this.ore=0;this.metal=0;this.gold=0;this.rp=0;this.up={drill:0,refining:0,energy:0,sifting:0,logistics:0,survey:0,petro:0,grid:0,stability:0};this.autoSell=false;this.market=1;this.marketTime=0;this.mined=0;this.refined=0;this.goldProduced=0;this.sifted=0;this.revenue=0;this.expenses=0;this.cycle=0;this.automated=0;this.claimed=[];this.weather=true;this.pendingEvents=[];this.lastEvent='Calm';this.crystal=0;this.fuel=0;this.oil=0;this.terrainDug=0;this.crystalMined=0;this.oilRefined=0;this.fuelBurned=0;this.artifacts=0;this.surveys=[];this.regionVisits=[];this.debt=0;this.loans=0;this.creative=false;this.supplyClaims=[]}
+ constructor(world){this.world=world;this.machines=[];this.credits=600;this.ore=0;this.metal=0;this.gold=0;this.rp=0;this.up={drill:0,refining:0,energy:0,sifting:0,logistics:0,survey:0,petro:0,grid:0,stability:0};this.autoSell=false;this.market=1;this.marketTime=0;this.mined=0;this.refined=0;this.goldProduced=0;this.sifted=0;this.revenue=0;this.expenses=0;this.cycle=0;this.automated=0;this.claimed=[];this.weather=true;this.pendingEvents=[];this.lastEvent='Calm';this.crystal=0;this.fuel=0;this.oil=0;this.terrainDug=0;this.crystalMined=0;this.oilRefined=0;this.fuelBurned=0;this.artifacts=0;this.surveys=[];this.regionVisits=[];this.debt=0;this.loans=0;this.creative=false;this.supplyClaims=[];this.productionPlan=null;this.supplyHistory=[];this.supplyDelivered=0;this.supplyRevenue=0;this.supplyExpired=0;this.supplyTier=0}
  near(x,y,r=7){return this.machines.find(m=>Math.abs(m.x-x)<r&&Math.abs(m.y-y)<r)}
  inventory(m){if(!m.inventory)m.inventory={};for(const k of KEYS)if(!Number.isFinite(m.inventory[k]))m.inventory[k]=0;if(!Number.isFinite(m.inventory.metal))m.inventory.metal=0;return m.inventory}
  quantity(m){const inv=this.inventory(m);return KEYS.reduce((sum,k)=>sum+inv[k],0)}
@@ -114,7 +114,7 @@ export class Factory{
  else{let count=0;for(let i=0;i<100&&count<13;i++){const x=5+Math.floor(Math.random()*(W-10)),y=96+Math.floor(Math.random()*(H-105));if(g.at(x,y)!==T.WATER)continue;g.set(x,y,T.STEAM);count++}msg=count?'Geothermal pulse: '+count+' water cells became steam':'Geothermal readings stable'}
  this.lastEvent=msg;this.pendingEvents.push(msg)}
  operate(){
- this.cycle++;if(this.cycle%4===0)this.hazardDamage();for(const m of this.machines)if(m.kind==='combustor'&&!m.safetyHold){if(m.burn>0)m.burn--;else if(m.inventory.fuel>0){m.inventory.fuel--;m.burn=18;this.fuelBurned++;this.rp++;m.lastAction='Combusting fuel'}}const p=this.power();for(const m of this.machines){this.inventory(m);m.lastAction=m.safetyHold?'Safety shutdown':m.autoHold?'Automation standby':'Ready'}
+ this.cycle++;if(this.cycle%90===0)this.supplyTier=this.supplyDelivered>=20?3:this.supplyDelivered>=8?2:this.supplyDelivered>=3?1:0;if(this.cycle%4===0)this.hazardDamage();for(const m of this.machines)if(m.kind==='combustor'&&!m.safetyHold){if(m.burn>0)m.burn--;else if(m.inventory.fuel>0){m.inventory.fuel--;m.burn=18;this.fuelBurned++;this.rp++;m.lastAction='Combusting fuel'}}const p=this.power();for(const m of this.machines){this.inventory(m);m.lastAction=m.safetyHold?'Safety shutdown':m.autoHold?'Automation standby':'Ready'}
  for(const m of this.machines)if(!m.safetyHold&&!m.autoHold&&['belt','filter','hopper'].includes(m.kind)&&(!DEMAND[m.kind]||p.online)){const keys=m.kind==='filter'?['gold','crystal']:KEYS;this.intake(m,keys,m.kind==='hopper'?5:2)}
  this.logistics(p.online);
  for(const m of this.machines){
@@ -145,6 +145,7 @@ export class Factory{
  for(const m of this.machines)if(['storage','warehouse'].includes(m.kind)){if(m.inventory.ore){this.ore+=m.inventory.ore;m.inventory.ore=0}if(m.inventory.gold){this.gold+=m.inventory.gold;m.inventory.gold=0}if(m.inventory.crystal){this.crystal+=m.inventory.crystal;m.inventory.crystal=0}if(m.inventory.fuel){this.fuel+=m.inventory.fuel;m.inventory.fuel=0}if(m.inventory.oil){this.oil+=m.inventory.oil;m.inventory.oil=0}}
  // Batteries buffer surplus renewable power and support the grid after sundown.
  let spare=Math.max(0,p.base-p.use),deficit=Math.max(0,p.use-p.base);for(const m of this.machines)if(m.kind==='battery'){m.charge=Math.max(0,m.charge||0);if(spare>0){const add=Math.min(25+this.up.grid*5,spare,400+this.up.grid*100-m.charge);m.charge+=add;spare-=add;m.lastAction='Charging · '+m.charge+'/400'}else if(deficit>0){const take=Math.min(25+this.up.grid*5,deficit,m.charge);m.charge-=take;deficit-=take;m.lastAction=take?'Powering grid · '+m.charge+'/400':'Battery empty'}else m.lastAction='Standby · '+m.charge+'/400'}
+ this.stepProductionPlan();
  if(this.autoSell&&(this.ore>20||this.metal>10||this.gold>=3||this.crystal>=2||this.fuel>=8))this.sell();
  if(this.machines.length&&this.cycle%2===0){const upkeep=Math.max(1,Math.ceil(this.machines.filter(m=>m.kind!=='belt'&&m.kind!=='filter').length*.35));this.credits=Math.max(0,this.credits-upkeep);this.expenses+=upkeep}
  if(this.cycle%30===0){this.market=Math.round((.75+Math.random()*.7)*100)/100;this.marketTime=0}this.marketTime++;this.environmentalCycle()
@@ -153,14 +154,85 @@ export class Factory{
  for(const [xx,yy] of loose)for(const [dx,dy] of [[0,0],[0,-1],[-1,0],[1,0]]){const sx=xx+dx,sy=yy+dy;if(this.world.inside(sx,sy)&&this.world.at(sx,sy)===T.AIR&&!this.world.blocks[sy*W+sx]){this.world.set(sx,sy,T.SAND);break}}return collected}
 
  borrow(){if(this.debt>0)return 'Repay your existing loan first';if(this.loans>=2)return 'Credit limit reached';this.loans++;this.debt=1900;this.credits+=1500;return 'Industrial loan approved: +$1,500, repay $1,900 from future sales'}
- sell(){const earned=Math.floor((this.ore*9+this.metal*27+this.gold*85+this.crystal*135+this.fuel*17+this.oil*8)*this.market);const repayment=this.debt>0?Math.min(this.debt,Math.ceil(earned*.25)):0;this.debt-=repayment;this.credits+=earned-repayment;this.revenue+=earned;this.expenses+=repayment;this.ore=0;this.metal=0;this.gold=0;this.crystal=0;this.fuel=0;this.oil=0;return earned-repayment}
+ // Reserved inventory belongs to an explicitly selected production plan.
+ sell(){
+  const active=this.activeProductionPlan(),available=SUPPLY_PRODUCTS.map(([key,,price])=>{
+   const reserve=active?.key===key?Math.min(this[key],active.quantity):0;
+   return {key,price,qty:Math.max(0,this[key]-reserve)};
+  });
+  const earned=Math.floor(available.reduce((sum,v)=>sum+v.qty*v.price,0)*this.market);
+  const repayment=this.debt>0?Math.min(this.debt,Math.ceil(earned*.25)):0;
+  this.debt-=repayment;this.credits+=earned-repayment;this.revenue+=earned;this.expenses+=repayment;
+  for(const v of available)this[v.key]-=v.qty;
+  return earned-repayment;
+ }
+ activeProductionPlan(){
+  return this.productionPlan?this.supplyOffers().find(o=>o.id===this.productionPlan.id&&!o.delivered)||null:null;
+ }
+ planSupply(id){
+  const offer=this.supplyOffers().find(o=>o.id===id&&!o.delivered);
+  if(!offer)return 'Choose an available supply contract';
+  if(this.activeProductionPlan()&&this.productionPlan.id!==id)return 'Cancel your current production plan first';
+  if(this.productionPlan?.id===id)return 'This order is already your production target';
+  this.productionPlan={id,auto:false};
+  return 'Production target set: '+offer.quantity+' '+offer.label+'. Stock is reserved.';
+ }
+ cancelProductionPlan(){
+  if(!this.productionPlan)return 'No production target';
+  this.productionPlan=null;return 'Production target cancelled; reserved stock released';
+ }
+ setPlanAuto(enabled){
+  if(!this.activeProductionPlan())return 'No active production target';
+  this.productionPlan.auto=!!enabled;
+  return 'Automatic contract delivery '+(enabled?'enabled':'disabled');
+ }
+ stepProductionPlan(){
+  if(!this.productionPlan)return;
+  const offer=this.activeProductionPlan();
+  if(!offer){
+   this.supplyExpired++;
+   this.productionPlan=null;
+   this.pendingEvents.push('Production order expired; stock released, no fee charged');
+   return;
+  }
+  if(this.productionPlan.auto&&this[offer.key]>=offer.quantity){
+   const message=this.deliverSupply(offer.id);
+   this.pendingEvents.push(message);
+  }
+ }
+ productionAdvice(){
+  const o=this.activeProductionPlan();
+  if(!o)return null;
+  const producers={ore:['drill','collector','deepdrill','excavator'],metal:['furnace','refinery'],gold:['sifter','press','excavator'],crystal:['crystaldrill','excavator'],oil:['oilrig'],fuel:['distiller']};
+  const candidates=this.machines.filter(m=>producers[o.key].includes(m.kind));
+  const needed=Math.max(0,o.quantity-this[o.key]);
+  let advice=needed===0?'Stock ready. Deliver this contract, or enable automatic delivery.':'';
+  if(needed&&candidates.length===0)advice='No suitable machine yet. Build '+producers[o.key][0]+' or gather resources manually.';
+  if(needed&&candidates.length){
+   const power=this.power(),fault=candidates.map(m=>({m,d:this.diagnose(m,power)})).find(x=>/blocked|needs|insufficient|standby|shutdown|full|searching/i.test(x.d.condition));
+   advice=fault?fault.m.kind+' at '+fault.m.x+', '+fault.m.y+': '+fault.d.condition+'. Open Inspect to resolve it.':'Keep the production line running and route output to storage.';
+  }
+  return {...o,needed,auto:this.productionPlan.auto,advice,cyclesLeft:o.expires-this.cycle};
+ }
+ supplyReputation(){
+  return {delivered:this.supplyDelivered,revenue:this.supplyRevenue,expired:this.supplyExpired,bulkTier:this.supplyTier,
+    tier:this.supplyDelivered>=20?'Industrial leader':this.supplyDelivered>=8?'Preferred supplier':this.supplyDelivered>=3?'Trusted supplier':'New supplier',
+    next:this.supplyDelivered>=20?null:this.supplyDelivered>=8?20:this.supplyDelivered>=3?8:3};
+ }
+
  supplyOffers(){
   const round=Math.floor(this.cycle/90),expires=(round+1)*90;
   const products=[SUPPLY_PRODUCTS[round%2],SUPPLY_PRODUCTS[2+(round%4)],SUPPLY_PRODUCTS[2+((round+2)%4)]];
-  return products.map(([key,label,unit,base],i)=>{
+  const offers=products.map(([key,label,unit,base],i)=>{
    const quantity=base*(1+round%3),gross=Math.floor(quantity*unit*(1.12+i*.08)),id=round+':'+key;
    return {id,key,label,quantity,gross,expires,available:this[key],delivered:this.supplyClaims.includes(id)};
-  })
+  });
+  if(this.supplyTier>0){
+   const [key,label,unit,base]=SUPPLY_PRODUCTS.find(product=>!products.includes(product));
+   const quantity=base*(2+this.supplyTier),gross=Math.floor(quantity*unit*(1.25+this.supplyTier*.1)),id=round+':bulk:'+key;
+   offers.push({id,key,label,quantity,gross,expires,available:this[key],delivered:this.supplyClaims.includes(id),bulk:true});
+  }
+  return offers;
  }
  deliverSupply(id){
   const offer=this.supplyOffers().find(o=>o.id===id);
@@ -172,10 +244,13 @@ export class Factory{
   this.debt-=repayment;this.credits+=offer.gross-repayment;this.revenue+=offer.gross;this.expenses+=repayment;
   this.supplyClaims=this.supplyClaims.filter(k=>k.startsWith(Math.floor(this.cycle/90)+':'));
   this.supplyClaims.push(id);
+  if(this.productionPlan?.id===id)this.productionPlan=null;
+  this.supplyDelivered++;this.supplyRevenue+=offer.gross;
+  this.supplyHistory.unshift({id:offer.id,label:offer.label,quantity:offer.quantity,gross:offer.gross,net:offer.gross-repayment,cycle:this.cycle});this.supplyHistory=this.supplyHistory.slice(0,10);
   return 'Delivered '+offer.quantity+' '+offer.label+' · +$'+(offer.gross-repayment)+(repayment?' after loan payment':'');
  }
  goals(){return GOALS.map(g=>({id:g.id,title:g.title,detail:g.detail,reward:g.reward,rp:g.rp,done:g.test(this),claimed:this.claimed.includes(g.id)}))}
  claim(id){const goal=GOALS.find(g=>g.id===id);if(!goal||!goal.test(this)||this.claimed.includes(id))return null;this.claimed.push(id);this.credits+=goal.reward;this.rp+=goal.rp;return goal.title+' completed: +$'+goal.reward+' and +'+goal.rp+' RP'}
- serialize(){return {supplyClaims:this.supplyClaims,m:this.machines,credits:this.credits,ore:this.ore,metal:this.metal,gold:this.gold,rp:this.rp,up:this.up,autoSell:this.autoSell,market:this.market,marketTime:this.marketTime,mined:this.mined,refined:this.refined,goldProduced:this.goldProduced,sifted:this.sifted,revenue:this.revenue,expenses:this.expenses,cycle:this.cycle,automated:this.automated,claimed:this.claimed,weather:this.weather,crystal:this.crystal,fuel:this.fuel,oil:this.oil,terrainDug:this.terrainDug,crystalMined:this.crystalMined,oilRefined:this.oilRefined,fuelBurned:this.fuelBurned,artifacts:this.artifacts,surveys:this.surveys,regionVisits:this.regionVisits,debt:this.debt,loans:this.loans,creative:this.creative}}
- load(s){this.supplyClaims=Array.isArray(s.supplyClaims)?s.supplyClaims.filter(k=>typeof k==='string').slice(0,3):[];this.machines=(s.m||s.machines||[]).filter(m=>Object.hasOwn(PRICES,m.kind)).map(m=>({...m,dir:m.dir??0,inventory:{ore:0,metal:0,gold:0,wet_sand:0,residue:0,burnt_residue:0,oil:0,fuel:0,crystal:0,...m.inventory},capacity:CAP[m.kind]??m.capacity??0,smartRoute:!!m.smartRoute,progress:m.progress||0,burn:m.burn||0,charge:m.charge||0,integrity:m.integrity??100,wear:m.wear||0,autoHold:false,lastAction:m.lastAction||'Ready'}));this.credits=s.credits??s.money??600;this.ore=s.ore||0;this.metal=s.metal||0;this.gold=s.gold||0;this.rp=s.rp||0;this.up={drill:0,refining:0,energy:0,sifting:0,logistics:0,survey:0,petro:0,grid:0,stability:0,...s.up};this.autoSell=!!(s.autoSell??s.autosell);this.market=s.market||1;this.marketTime=s.marketTime||0;this.mined=s.mined||0;this.refined=s.refined||0;this.goldProduced=s.goldProduced||0;this.sifted=s.sifted||0;this.revenue=s.revenue||0;this.expenses=s.expenses||0;this.cycle=s.cycle||0;this.automated=s.automated||0;this.claimed=Array.isArray(s.claimed)?s.claimed:[];this.weather=s.weather!==false;this.pendingEvents=[];this.lastEvent='Calm';this.crystal=s.crystal||0;this.fuel=s.fuel||0;this.oil=s.oil||0;this.terrainDug=s.terrainDug||0;this.crystalMined=s.crystalMined||0;this.oilRefined=s.oilRefined||0;this.fuelBurned=s.fuelBurned||0;this.artifacts=s.artifacts||0;this.surveys=Array.isArray(s.surveys)?s.surveys:[];this.regionVisits=Array.isArray(s.regionVisits)?s.regionVisits:[];this.debt=s.debt||0;this.loans=s.loans||0;this.creative=s.creative===undefined?Array.isArray(s.m)||Array.isArray(s.machines):!!s.creative;this.world.blocks.fill(0);for(const m of this.machines)this.world.block(m.x,m.y,true);this.world.dirty=true}
+ serialize(){return {productionPlan:this.productionPlan,supplyHistory:this.supplyHistory,supplyDelivered:this.supplyDelivered,supplyRevenue:this.supplyRevenue,supplyExpired:this.supplyExpired,supplyTier:this.supplyTier,supplyClaims:this.supplyClaims,m:this.machines,credits:this.credits,ore:this.ore,metal:this.metal,gold:this.gold,rp:this.rp,up:this.up,autoSell:this.autoSell,market:this.market,marketTime:this.marketTime,mined:this.mined,refined:this.refined,goldProduced:this.goldProduced,sifted:this.sifted,revenue:this.revenue,expenses:this.expenses,cycle:this.cycle,automated:this.automated,claimed:this.claimed,weather:this.weather,crystal:this.crystal,fuel:this.fuel,oil:this.oil,terrainDug:this.terrainDug,crystalMined:this.crystalMined,oilRefined:this.oilRefined,fuelBurned:this.fuelBurned,artifacts:this.artifacts,surveys:this.surveys,regionVisits:this.regionVisits,debt:this.debt,loans:this.loans,creative:this.creative}}
+ load(s){this.productionPlan=s.productionPlan&&typeof s.productionPlan.id==='string'?{id:s.productionPlan.id,auto:s.productionPlan.auto===true}:null;this.supplyHistory=Array.isArray(s.supplyHistory)?s.supplyHistory.filter(h=>h&&typeof h.label==='string'&&Number.isFinite(h.gross)&&Number.isFinite(h.quantity)).slice(0,10):[];this.supplyDelivered=Math.max(0,Number(s.supplyDelivered)||0);this.supplyRevenue=Math.max(0,Number(s.supplyRevenue)||0);this.supplyExpired=Math.max(0,Number(s.supplyExpired)||0);this.supplyTier=Math.max(0,Math.min(3,Math.floor(Number(s.supplyTier)||0)));this.supplyClaims=Array.isArray(s.supplyClaims)?s.supplyClaims.filter(k=>typeof k==='string').slice(0,4):[];this.machines=(s.m||s.machines||[]).filter(m=>Object.hasOwn(PRICES,m.kind)).map(m=>({...m,dir:m.dir??0,inventory:{ore:0,metal:0,gold:0,wet_sand:0,residue:0,burnt_residue:0,oil:0,fuel:0,crystal:0,...m.inventory},capacity:CAP[m.kind]??m.capacity??0,smartRoute:!!m.smartRoute,progress:m.progress||0,burn:m.burn||0,charge:m.charge||0,integrity:m.integrity??100,wear:m.wear||0,autoHold:false,lastAction:m.lastAction||'Ready'}));this.credits=s.credits??s.money??600;this.ore=s.ore||0;this.metal=s.metal||0;this.gold=s.gold||0;this.rp=s.rp||0;this.up={drill:0,refining:0,energy:0,sifting:0,logistics:0,survey:0,petro:0,grid:0,stability:0,...s.up};this.autoSell=!!(s.autoSell??s.autosell);this.market=s.market||1;this.marketTime=s.marketTime||0;this.mined=s.mined||0;this.refined=s.refined||0;this.goldProduced=s.goldProduced||0;this.sifted=s.sifted||0;this.revenue=s.revenue||0;this.expenses=s.expenses||0;this.cycle=s.cycle||0;this.automated=s.automated||0;this.claimed=Array.isArray(s.claimed)?s.claimed:[];this.weather=s.weather!==false;this.pendingEvents=[];this.lastEvent='Calm';this.crystal=s.crystal||0;this.fuel=s.fuel||0;this.oil=s.oil||0;this.terrainDug=s.terrainDug||0;this.crystalMined=s.crystalMined||0;this.oilRefined=s.oilRefined||0;this.fuelBurned=s.fuelBurned||0;this.artifacts=s.artifacts||0;this.surveys=Array.isArray(s.surveys)?s.surveys:[];this.regionVisits=Array.isArray(s.regionVisits)?s.regionVisits:[];this.debt=s.debt||0;this.loans=s.loans||0;this.creative=s.creative===undefined?Array.isArray(s.m)||Array.isArray(s.machines):!!s.creative;this.world.blocks.fill(0);for(const m of this.machines)this.world.block(m.x,m.y,true);this.world.dirty=true}
 }
