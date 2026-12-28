@@ -279,3 +279,17 @@ body:has(.gameSheet:not([hidden])) :is(.cameraRail,.joyPad,.jumpBtn) {
 .planProgress i { display:block; height:100%; background:linear-gradient(90deg,#3b927d,#91efbd); }
 .planActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
 .supplierRank span { color:#d4eee5; font-size:12px; }
+
+/* Dynamic economy */
+.economyHero{display:grid;gap:8px;min-width:0;padding:13px;border:1px solid #57795d;border-radius:12px;background:linear-gradient(135deg,#21473f,#172a34)}
+.economyHero h3{font-size:18px;margin:0;color:#e6ffe4}.economyHero p,.economyHero small{font-size:12px;margin:0;color:#c4ded3;line-height:1.4}
+.economyHero button{min-height:44px}
+.quoteGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.quoteCard{border:1px solid #3d6264;background:#152c37;border-radius:10px;padding:11px;display:grid;gap:4px;min-width:0}
+.quoteCard b{font-size:12px;color:#b7d3d0}.quoteCard strong{font-size:19px;color:#e2fff0}.quoteCard small{font-size:11px;color:#b4cec9}
+.quoteCard .priceUp{color:#9df0ab}.quoteCard .priceDown{color:#ffc29a}
+.rivalList{display:grid;gap:7px}.rivalRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;border:1px solid #39565a;padding:10px;border-radius:9px;background:#172a32}
+.rivalRow b,.rivalRow strong{font-size:12px;overflow-wrap:anywhere}.rivalRow small{display:block;font-size:10px;color:#a9c6c3;margin:4px 0}.rivalRow .rankNumber{color:#b5d7cf;font-weight:700;font-size:13px}
+.rivalRow.yourFactory{border-color:#78ba8c;background:#204439}
+.newsList{display:grid;gap:10px;margin:0;padding:0;list-style:none}.newsList li{border-left:3px solid #7ebfa1;padding-left:8px;display:grid;gap:4px}.newsList small{line-height:1.4;color:#b4c9c6}
+@media(max-width:620px){[data-section="industry"]>.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}

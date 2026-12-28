@@ -20,7 +20,7 @@ assert.equal(restored.supplyHistory[0].gross,ore.gross);
 assert.match(restored.deliverSupply(ore.id),/already delivered/);
 const expired=new Factory(w);expired.cycle=89;expired.ore=4;expired.planSupply(expired.supplyOffers()[0].id);
 expired.operate();assert.equal(expired.productionPlan,null);assert.equal(expired.supplyExpired,1);assert.equal(expired.ore,4);
-assert.equal(expired.sell(),Math.floor(4*9*expired.market));assert.equal(expired.ore,0);
+assert.equal(expired.sell(),Math.floor(4*expired.spotPrice('ore')));assert.equal(expired.ore,0);
 const cancelled=new Factory(w);cancelled.ore=3;cancelled.planSupply(cancelled.supplyOffers()[0].id);cancelled.cancelProductionPlan();assert.equal(cancelled.sell(),27);
 const ranked=new Factory(w);ranked.supplyDelivered=3;ranked.cycle=89;assert.equal(ranked.supplyOffers().length,3);ranked.operate();assert.equal(ranked.supplyOffers().length,4);
 const bulk=ranked.supplyOffers().find(x=>x.bulk);assert.ok(bulk.quantity>0);

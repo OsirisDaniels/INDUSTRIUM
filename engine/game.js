@@ -7,17 +7,17 @@ import {Autonomy} from './autonomy.js?v=0233';
 import {createPlayer} from './player.js?v=0290';
 import {LivingWorld} from './living.js?v=0231';
 import {Intelligence} from './intelligence.js?v=0233';
-import {createCore} from './core.js?v=0370';
-import {createCoreUI} from './core-ui.js?v=0370';
+import {createCore} from './core.js?v=0380';
+import {createCoreUI} from './core-ui.js?v=0380';
 import {createPerformance} from './performance.js?v=0290';
 import {createSound} from './sound.js?v=0231';
 import {paintTerrain,drawMachines,drawAtmosphere,drawPlacement,drawMachineRoute} from './visuals.js?v=0310';
 import {createGameShell} from './shell.js?v=0320';
 import {createMigration} from './migration.js?v=0250';
 import {Dynamics} from './dynamics.js?v=0120';
-import {createOperations} from './operations.js?v=0370';
+import {createOperations} from './operations.js?v=0380';
 import {World,W,H,T,COLORS,REGIONS} from '../js/world.js?v=0242';
-import {Factory,PRICES,DEMAND,ROTATABLE_MACHINES,COLORS as MACHINE_COLORS} from '../js/factory.js?v=0370';
+import {Factory,PRICES,DEMAND,ROTATABLE_MACHINES,COLORS as MACHINE_COLORS} from '../js/factory.js?v=0380';
 import {CATALOG,unlocked,unlockHint} from '../js/catalog.js?v=080-frontiers-final';
 
 // Phaser owns the game scene, graphics texture, camera, pointer input and update loop.
@@ -60,7 +60,7 @@ function status(){
  $('worldTime').textContent='CYCLE '+Math.max(1,Math.floor(world.tick/900)+1);
  $('playerTitle').textContent=player.style.toUpperCase()+' 01';$('playerStatus').textContent='HP '+Math.round(player.health)+' · Energy '+Math.round(player.stamina);
  updateMachineInspector();
- operations?.updateOverview();
+ operations?.updateOverview();operations?.updateEconomy();
 }
 function updateMachineInspector(){
  const visible=!$('gameSheet').hidden&&!$('operationsBody').hidden&&!$('tabInspector').closest('[data-section]').hidden&&$('tabInspector').classList.contains('active');

@@ -17,6 +17,7 @@ jobs:
         run: |
           node tests/alpha036.test.mjs
           node tests/alpha037.test.mjs
+          node tests/alpha038.test.mjs
       - name: Prepare Android SDK
         shell: bash
         run: |
@@ -71,8 +72,13 @@ jobs:
           sleep 4
           adb shell pidof nz.industrium.game
           adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*nz.industrium.game'
-          adb shell uiautomator dump /sdcard/industrium-window.xml
-          adb shell cat /sdcard/industrium-window.xml > "$RUNNER_TEMP/game-window.xml"
+          # A cold WebView may be foreground before its accessibility tree is ready.
+          for attempt in {1..10}; do
+            adb shell uiautomator dump /sdcard/industrium-window.xml || true
+            adb shell cat /sdcard/industrium-window.xml > "$RUNNER_TEMP/game-window.xml" || true
+            if grep -q 'Continue factory' "$RUNNER_TEMP/game-window.xml"; then break; fi
+            sleep 3
+          done
           python3 - <<'PY'
           import os,xml.etree.ElementTree as ET
           root=ET.parse(os.environ['RUNNER_TEMP']+'/game-window.xml')

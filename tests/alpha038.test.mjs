@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {Economy,COMMODITIES} from '../js/economy.js';
+import {Factory} from '../js/factory.js';
+import {World} from '../js/world.js';
+const keys=Object.keys(COMMODITIES),a=new Economy(),b=new Economy();
+assert.equal(a.price('ore'),9);
+for(let round=1;round<=12;round++){
+ assert.ok(a.advance(round,42));b.advance(round,42);assert.deepEqual(a.snapshot(),b.snapshot());
+ assert.equal(a.summary().rivals.length,5);
+ assert.ok(a.summary().rivals.filter(r=>!r.player).every(r=>r.lastVolume>0 && r.lastRevenue>0));
+ assert.ok(keys.every(k=>a.quotes[k]>=.70&&a.quotes[k]<=1.6));
+}
+assert.ok(a.summary().quotes.some(q=>q.multiplier!==1));
+assert.equal(a.news.length,8);
+const oversupply=new Economy(),normal=new Economy();
+oversupply.recordTrade('ore',80,720);oversupply.advance(1,42);normal.advance(1,42);
+assert.ok(oversupply.price('ore')<normal.price('ore'),'player shipments must affect price');
+assert.equal(oversupply.playerLastRevenue,720);assert.equal(oversupply.playerLastVolume,80);
+const saved=new Economy();saved.restore(JSON.parse(JSON.stringify(oversupply.snapshot())));assert.deepEqual(saved.snapshot(),oversupply.snapshot());
+saved.advance(2,42);oversupply.advance(2,42);assert.deepEqual(saved.snapshot(),oversupply.snapshot());
+const w=new World();w.generate(42);const f=new Factory(w);
+const first=f.supplyOffers()[0];f.cycle=29;f.operate();
+assert.equal(f.supplyOffers()[0].gross,first.gross);assert.equal(f.supplyOffers()[0].id,first.id);
+assert.equal(f.credits,600);assert.ok(f.pendingEvents.some(e=>e.startsWith('MARKET')));
+f.ore=13;const price=f.spotPrice('ore'),before=f.credits;
+assert.equal(f.sell(),Math.floor(13*price));assert.equal(f.credits,before+Math.floor(13*price));assert.equal(f.ore,0);assert.equal(f.economy.playerTurnover,Math.floor(13*price));
+assert.equal(f.economy.playerSupply.ore,13);
+const migrated=new Factory(w);migrated.load({m:[],market:1.2,ore:10,credits:65,creative:false});assert.equal(migrated.spotPrice('ore'),10.8);assert.equal(migrated.sell(),108);assert.equal(migrated.credits,173);
+const next=new Factory(w);next.load(JSON.parse(JSON.stringify(f.serialize())));assert.deepEqual(next.economy.snapshot(),f.economy.snapshot());assert.equal(next.spotPrice('ore'),price);
+console.log('PASS deterministic market, actual rival shipments, player price pressure, bounded quotes, fixed contracts, settlement, market save and legacy migration');

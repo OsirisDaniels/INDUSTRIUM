@@ -85,3 +85,8 @@ Profile the full simulation, then test worker-owned physics using transferable s
 - CORE tracks the remaining quantity, expiry, and advice based on installed machines and their actual diagnostics. Auto-delivery is optional, only for the selected order, with normal contract settlement/loan repayment.
 - Cancel or let a plan expire to release reserved stock; no fee. A persistent track record, delivery history and supplier reputation unlock bulk contracts at the next market round after 3, 8 and 20 deliveries.
 - Existing saves default to no active order and no historical supply reputation; no change to the existing save key.
+
+## Alpha 0.38 dynamic economy preview
+- Local simulated rival businesses ship distinct resource types and reinvest in capacity. Demand shocks and rival/player shipments affect bounded independent commodity quotes every 30 factory cycles.
+- Player spot sales settle at current commodity prices; fixed supply contracts remain fixed during their offer window. Market and CORE show spot-vs-contract choices, headlines, rankings by actual last-window trading turnover, and news history.
+- Market state, competitor activity, player shipments and history persist in the existing factory save. Older saves start with their existing market multiplier and new rival economy state. No outsider can access or change the factory.
