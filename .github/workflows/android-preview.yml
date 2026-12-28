@@ -1,0 +1,67 @@
+name: Android preview smoke
+on:
+  push:
+    branches: [alpha-036-mobile-core]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify business logic
+        run: node tests/alpha036.test.mjs
+      - name: Build disposable APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          export INDUSTRIUM_KEYSTORE="$RUNNER_TEMP/industrium-ci.jks"
+          export INDUSTRIUM_KEYSTORE_PASSWORD="disposable-test-key"
+          keytool -genkeypair -keystore "$INDUSTRIUM_KEYSTORE" -storepass "$INDUSTRIUM_KEYSTORE_PASSWORD" -keypass "$INDUSTRIUM_KEYSTORE_PASSWORD" -alias industrium -keyalg RSA -keysize 2048 -validity 2 -dname "CN=INDUSTRIUM CI TEST"
+          bash android/build.sh "$RUNNER_TEMP/preview-test.apk"
+      - name: Start clean Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo chmod 666 /dev/kvm
+          echo no | avdmanager create avd -n industrium-ci -k "system-images;android-35;google_apis;x86_64" --force
+          nohup emulator -avd industrium-ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on >"$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device
+          for i in {1..100}; do
+            if [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; then break; fi
+            sleep 3
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell input keyevent 82
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+      - name: Install and launch native preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          adb install "$RUNNER_TEMP/preview-test.apk"
+          adb shell pm path nz.industrium.game
+          adb shell am start -W -n nz.industrium.game/.GameActivity
+          sleep 4
+          adb shell pidof nz.industrium.game
+          adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*nz.industrium.game'
+          adb shell uiautomator dump /sdcard/industrium-window.xml
+          adb shell cat /sdcard/industrium-window.xml > "$RUNNER_TEMP/game-window.xml"
+          python3 - <<'PY'
+          import os,xml.etree.ElementTree as ET
+          root=ET.parse(os.environ['RUNNER_TEMP']+'/game-window.xml')
+          labels=[n.get('text','')+' '+n.get('content-desc','') for n in root.iter('node')]
+          print('Visible accessibility labels:', '\n'.join(x.strip() for x in labels if x.strip()))
+          assert any('Continue factory' in label for label in labels), 'Game menu not visible in WebView accessibility tree'
+          PY
+      - name: Diagnostics
+        if: failure()
+        run: |
+          adb logcat -d -t 500 || true
+          tail -100 "$RUNNER_TEMP/emulator.log" || true
