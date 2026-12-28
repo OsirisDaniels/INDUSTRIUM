@@ -1,7 +1,7 @@
 // Operations UI is isolated from the Phaser rendering scene.
-import {isPipe,pipeCapacity,isOil,isPump,isValve,isTank,fluidName} from '../js/pipes.js?v=0500';
-import {ROTATABLE_MACHINES} from '../js/factory.js?v=0500';
-import {CATALOG} from '../js/catalog.js?v=0500';
+import {isPipe,pipeCapacity,isSteam,isPump,isValve,isTank,fluidName} from '../js/pipes.js?v=0510';
+import {ROTATABLE_MACHINES} from '../js/factory.js?v=0510';
+import {CATALOG} from '../js/catalog.js?v=0510';
 const $=id=>document.getElementById(id);
 const research={drill:['Extraction',30],refining:['Metallurgy',40],energy:['Generation',45],sifting:['Separation',40],logistics:['Logistics',55],survey:['Geology',60],petro:['Petrochemistry',75],grid:['Power grid',65],stability:['Hazard control',90]};
 const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -30,11 +30,11 @@ export function createOperations(factory,{notice,save,status,focusMachine,focusT
   const faults=[...groups].filter(([,machines])=>machines.length).map(([name,machines])=>
    '<details class="operation faultGroup" data-fault="'+name+'" open><summary>'+name+' · '+machines.length+'</summary>'+
    machines.map(m=>'<button type="button" data-machine-focus="'+m.x+','+m.y+'">'+esc(CATALOG[m.kind]?.title||m.kind)+' · '+m.x+', '+m.y+'</button>').join('')+'</details>').join('');
-  const pipeStats=[false,true].map(oil=>{
-   const segments=factory.machines.filter(m=>isPipe(m)&&isOil(m)===oil);
+  const pipeStats=['Water','Oil','Steam'].map(fluid=>{
+   const segments=factory.machines.filter(m=>isPipe(m)&&fluidName(m)===fluid);
    if(!segments.length)return '';
-   const tanks=segments.filter(isTank),valves=segments.filter(isValve);
-   return '<p class="metricsLine">'+(oil?'Oil pipes: ':'Pipes: ')+(oil?(factory.oilDelivered??0):factory.pipeDelivered)+' '+(oil?'oil':'water')+' delivered · '+(oil?(factory.oilBursts??0):factory.pipeBursts)+' bursts'+(tanks.length?' · Tanks '+tanks.reduce((n,m)=>n+(m.pipeWater||0),0)+'/'+tanks.reduce((n,m)=>n+pipeCapacity(m),0)+' stored':'')+(valves.length?' · Valves '+valves.filter(m=>m.valveClosed).length+'/'+valves.length+' closed':'')+'</p>';
+   const tanks=segments.filter(isTank),valves=segments.filter(isValve),oil=fluid==='Oil',steam=fluid==='Steam';
+   return '<p class="metricsLine">'+(oil?'Oil pipes: ':steam?'Steam pipes: ':'Pipes: ')+(oil?(factory.oilDelivered??0):steam?(factory.steamDelivered??0):factory.pipeDelivered)+' '+fluid.toLowerCase()+' delivered · '+(oil?(factory.oilBursts??0):steam?(factory.steamBursts??0):factory.pipeBursts)+' bursts'+(tanks.length?' · Tanks '+tanks.reduce((n,m)=>n+(m.pipeWater||0),0)+'/'+tanks.reduce((n,m)=>n+pipeCapacity(m),0)+' stored':'')+(valves.length?' · Valves '+valves.filter(m=>m.valveClosed).length+'/'+valves.length+' closed':'')+'</p>';
   }).join('');
   const risks=(factory.structuralRisks||[]).slice(0,5),roofStats=risks.length?'<details class="operation faultGroup" data-fault="Roof stress" open><summary>Roof stress · '+risks.length+' nearby points</summary>'+risks.map(r=>'<button type="button" data-roof-focus="'+r.x+','+r.y+'">Roof '+r.x+', '+r.y+' · '+r.stress+'/255 stress</button>').join('')+'</details>':'';
   const supportCount=factory.machines.filter(m=>m.kind==='support').length;
@@ -117,7 +117,7 @@ export function createOperations(factory,{notice,save,status,focusMachine,focusT
     (ROTATABLE_MACHINES.has(m.kind)?card('Orientation',isValve(m)?'Two-port valve: '+((m.dir&1)?'vertical':'horizontal')+' axis; pause pump before rotating':'Turn directional machines clockwise','Rotate','rotate'):'')+
     (isPump(m)?card('Pump isolation',m.pumpClosed?'Pump stopped; line can depressurize.':'Pause pump before building or repairing a pipe network.',m.pumpClosed?'Resume pump':'Pause pump','pumpToggle'):'')+
     (isValve(m)?card(fluidName(m)+' valve',m.valveClosed?'Closed: both sides isolated; stored '+fluidName(m).toLowerCase()+' retained.':'Open: flow and pressure join matching ports.',m.valveClosed?'Open valve':'Close valve','valveToggle'):'')+
-    (isTank(m)?card(fluidName(m)+' reservoir','Stores actual '+fluidName(m).toLowerCase()+'. Close downstream valve to fill; open discharge to drain. Full tanks stop relieving pressure.','',''):'')+
+    (isTank(m)?card(fluidName(m)+' reservoir','Stores actual '+fluidName(m).toLowerCase()+'. Close downstream valve to fill; open discharge to drain. Full tanks stop relieving pressure.'+(isSteam(m)?' No internal condensation; released steam resumes terrain physics.':''),'',''):'')+
     (isPipe(m)?card('Dismantle '+fluidName(m).toLowerCase()+' segment','Empty and pressure zero only. Pause feeding pump. No refund.','Dismantle','pipeDismantle',m.pipeWater>0||m.pipePressure>0):''):
     card('Inspect a machine','Select Inspect and tap a machine on the map','','');
    updateInspector();

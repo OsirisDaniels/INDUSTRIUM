@@ -12,7 +12,7 @@ export function createSimulationCycle({dynamics,hybrid,structures,factory,autono
    measure('Factory + CORE',()=>{
     const actions=autonomy.actions;autonomy.step();
     if(autonomy.actions>actions)hooks.automation?.();
-    const deliveries=factory.supplyDelivered,bursts=factory.pipeBursts+(factory.oilBursts||0);factory.operate();const delivered=factory.supplyDelivered>deliveries,burst=factory.pipeBursts+(factory.oilBursts||0)>bursts;
+    const deliveries=factory.supplyDelivered,bursts=factory.pipeBursts+(factory.oilBursts||0)+(factory.steamBursts||0);factory.operate();const delivered=factory.supplyDelivered>deliveries,burst=factory.pipeBursts+(factory.oilBursts||0)+(factory.steamBursts||0)>bursts;
     hooks.production?.();living.step();intelligence.step();core.observe();core.refresh();
     // A delivery save must contain all systems after this terrain tick, not a half-tick.
     if(delivered)hooks.delivery?.();

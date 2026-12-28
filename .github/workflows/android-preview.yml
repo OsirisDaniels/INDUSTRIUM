@@ -30,6 +30,7 @@ jobs:
           node tests/alpha048.test.mjs
           node tests/alpha049.test.mjs
           node tests/alpha050.test.mjs
+          node tests/alpha051.test.mjs
       - name: Render authored sprite gallery in Chromium
         shell: bash
         run: |
@@ -115,6 +116,16 @@ jobs:
         with:
           name: oil-control-game
           path: ${{ runner.temp }}/oil-*.png
+      - name: Exercise sealed steam networks in real touch game
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/steam-control-browser.cjs
+      - name: Preserve steam-control screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: steam-control-game
+          path: ${{ runner.temp }}/steam-*.png
       - name: Prepare Android SDK
         shell: bash
         run: |

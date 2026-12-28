@@ -1,7 +1,7 @@
 // Alpha 0.20: local deterministic factory intelligence. No network or external AI.
-import {DEMAND} from '../js/factory.js?v=0500';
-import {isPump,isPipe,isOil,fluidName} from '../js/pipes.js?v=0500';
-import {CATALOG} from '../js/catalog.js?v=0500';
+import {DEMAND} from '../js/factory.js?v=0510';
+import {isPump,isPipe,isOil,isSteam,fluidName} from '../js/pipes.js?v=0510';
+import {CATALOG} from '../js/catalog.js?v=0510';
 const title=s=>s.charAt(0).toUpperCase()+s.slice(1);
 export function createCore(factory,dynamics,living,intelligence){
  let lastCycle=-1,cached=[],samples=[];
@@ -19,12 +19,12 @@ export function createCore(factory,dynamics,living,intelligence){
   if(!p.online&&p.use>0)add(3,'Power grid overloaded','Your grid needs '+Math.max(0,p.use-p.production)+' additional power to operate every machine.','Add power generation or reduce consumption.');
   if(p.production>p.use*2&&p.use>0)add(1,'Unused power capacity','Your generators produce considerably more energy than your factory uses.','Expand production before investing in more generators.');
   for(const m of machines){
-   const name=(isOil(m)?CATALOG[m.kind]?.title||title(m.kind):title(m.kind))+' ('+m.x+', '+m.y+')',action=m.lastAction||'';
+   const name=(isOil(m)||isSteam(m)?CATALOG[m.kind]?.title||title(m.kind):title(m.kind))+' ('+m.x+', '+m.y+')',action=m.lastAction||'';
    if(m.kind==='support'&&factory.structuralActive!==false){const info=factory.diagnose(m);if(info.condition!=='Bearing load')add(3,name+' '+info.condition.toLowerCase(),'Load '+(info.supportLoad??0)+' / '+(info.supportRating??0)+' rating.','Restore solid anchors, add nearby support or repair the prop.',m)}
    if(m.pipeBurst)add(3,name+' burst','Stored '+fluidName(m).toLowerCase()+' can leak into the terrain.','Clear the outlet, then inspect and repair the pipe.',m);
    else if(m.pipePressure>=60)add(3,name+' high pressure','Backpressure '+m.pipePressure+'/100.','Open a blocked valve or outlet, add free storage, or pause the supply pump to depressurize.',m);
    if(isPump(m)&&factory.diagnose(m,p).condition==='Pump valve blocked')add(2,name+' valve blocked','The inlet valve is closed or not aligned.','Inspect the inlet valve to open or rotate it, or pause the pump.',m);
-   if(isPump(m)&&factory.diagnose(m,p).condition==='Pump fluid mismatch')add(2,name+' fluid mismatch','Nearest inlet belongs to a different fluid network.','Pause the pump and connect matching oil or water equipment; do not bypass the blocked inlet.',m);
+   if(isPump(m)&&factory.diagnose(m,p).condition==='Pump fluid mismatch')add(2,name+' fluid mismatch','Nearest inlet belongs to a different fluid network.','Pause the pump and connect matching water, oil or steam equipment; do not bypass the blocked inlet.',m);
    if(m.safetyHold)add(3,name+' safety shutdown','High temperatures have stopped this machine to prevent further damage.','Inspect cooling and nearby heat sources.',m);
    if((m.integrity??100)<40)add(3,name+' critical condition','Integrity '+Math.round(m.integrity)+'%. Failure risk is elevated.','Inspect and repair the machine.',m);
    else if((m.wear||0)>=65)add(2,name+' maintenance due','Wear '+Math.round(m.wear)+'%. Servicing can restore reliability.','Inspect and service the machine.',m);

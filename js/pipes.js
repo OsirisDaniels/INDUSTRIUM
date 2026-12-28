@@ -1,14 +1,18 @@
-// Alpha 0.50: bounded, physically separate oil and water networks. One terrain cell = one unit.
+// Alpha 0.51: separated water, oil and steam transport. One terrain cell = one sealed unit.
+// Steam in a sealed buffer is a game abstraction: no phase change or heat simulation inside the pipe.
+// Released/leaked steam resumes normal terrain ageing, buoyancy and condensation.
 // Pressure is a simple discrete gameplay score, not physical pressure units.
 import {T,W,H} from './world.js?v=080-frontiers-final';
 export const PIPE_LIMIT=192, PIPE_CAPACITY=4, PIPE_RANGE=6, TANK_CAPACITY=32, TANK_LIMIT=16;
 const OIL_KINDS=Object.freeze({oilpump:'pump',oilpipe:'pipe',oiloutlet:'pipeoutlet',oilvalve:'pipevalve',oiltank:'watertank'});
-export const isOil=m=>Object.hasOwn(OIL_KINDS,m?.kind);
-export const hydraulicKind=m=>isOil(m)?OIL_KINDS[m.kind]:m?.kind;
+const STEAM_KINDS=Object.freeze({steampump:'pump',steampipe:'pipe',steamoutlet:'pipeoutlet',steamvalve:'pipevalve',steamtank:'watertank'});
+export const isOil=m=>Object.hasOwn(OIL_KINDS,m?.kind),isSteam=m=>Object.hasOwn(STEAM_KINDS,m?.kind);
+export const hydraulicKind=m=>isOil(m)?OIL_KINDS[m.kind]:isSteam(m)?STEAM_KINDS[m.kind]:m?.kind;
 export const isPipe=m=>['pipe','pipeoutlet','pipevalve','watertank'].includes(hydraulicKind(m));
 export const isPump=m=>hydraulicKind(m)==='pump',isTank=m=>hydraulicKind(m)==='watertank',isValve=m=>hydraulicKind(m)==='pipevalve',isOutlet=m=>hydraulicKind(m)==='pipeoutlet';
-export const fluidName=m=>isOil(m)?'Oil':'Water',fluidMaterial=m=>isOil(m)?T.OIL:T.WATER;
-export const sameFluid=(a,b)=>isOil(a)===isOil(b);
+export const fluidName=m=>isOil(m)?'Oil':isSteam(m)?'Steam':'Water',fluidMaterial=m=>isOil(m)?T.OIL:isSteam(m)?T.STEAM:T.WATER;
+export const sameFluid=(a,b)=>fluidMaterial(a)===fluidMaterial(b);
+export const incompatibleFluid=(tile,m)=>[T.WATER,T.OIL,T.STEAM,T.VAPOUR,T.ACID,T.LAVA].includes(tile)&&tile!==fluidMaterial(m);
 export const pipeCapacity=m=>isTank(m)?TANK_CAPACITY:PIPE_CAPACITY;
 export const isClosedValve=m=>isValve(m)&&m.valveClosed===true;
 const DIRS=[[1,0],[0,1],[-1,0],[0,-1]],key=(x,y)=>x+','+y;
@@ -31,7 +35,7 @@ export function validateWaterNetworkSave(machines=[],grid=null){
   const k=key(m.x,m.y);
   if(!Number.isInteger(m.x)||!Number.isInteger(m.y)||m.x<0||m.y<0||m.x>=W||m.y>=H||hydraulic.has(k)||counts.get(k)>1||(width&&(m.x>=width||m.y>=height)))throw Error('Invalid or overlapping fluid machinery; nothing was imported');hydraulic.add(k);
   const center=at(m.x,m.y);
-  if((center===T.WATER||center===T.OIL)&&center!==fluidMaterial(m))throw Error('Incompatible liquid under hydraulic machinery; nothing was imported');
+  if(incompatibleFluid(center,m))throw Error('Incompatible liquid under hydraulic machinery; nothing was imported');
   if(isPipe(m)){
    const n=m.pipeWater===undefined?0:m.pipeWater,cap=pipeCapacity(m);
    if(!Number.isInteger(n)||n<0||n>cap)throw Error('Invalid stored '+fluidName(m).toLowerCase()+' amount; nothing was imported');
@@ -57,7 +61,7 @@ const connected=n=>!n.pipeBurst&&!isClosedValve(n);
 function connectedComponents(nodes,neighbors){const seen=new Set(),result=[];for(const n of nodes){if(!connected(n)||seen.has(n))continue;const component=[n];seen.add(n);for(let i=0;i<component.length;i++)for(const p of neighbors.get(component[i])||[])if(connected(p)&&!seen.has(p)){seen.add(p);component.push(p)}result.push(component)}return result}
 function sourceFor(g,m){for(let r=1;r<=8;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=m.x+dx,y=m.y+dy;if(g.at(x,y)===fluidMaterial(m)&&g.inside(x,y)&&!g.blocks[y*W+x])return {x,y}}return null}
 export function leakPipe(g,m){if(!m.pipeWater)return;for(let r=1;r<=3;r++)for(const [dx,dy] of DIRS){const x=m.x+dx*r,y=m.y+dy*r;if(available(g,x,y)){g.set(x,y,fluidMaterial(m));m.pipeWater--;return}}}
-export function breakPipe(factory,m){if(m.pipeBurst)return;m.pipeBurst=true;m.pipePressure=0;m.integrity=Math.max(1,Math.min(25,m.integrity||1));m.lastAction='Pipe burst';if(isOil(m))factory.oilBursts++;else factory.pipeBursts++;factory.pendingEvents.push('WARNING: '+fluidName(m).toLowerCase()+' segment burst at '+m.x+','+m.y+' · repair after clearing the outlet');factory.world.dirty=true}
+export function breakPipe(factory,m){if(m.pipeBurst)return;m.pipeBurst=true;m.pipePressure=0;m.integrity=Math.max(1,Math.min(25,m.integrity||1));m.lastAction='Pipe burst';if(isOil(m))factory.oilBursts++;else if(isSteam(m))factory.steamBursts++;else factory.pipeBursts++;factory.pendingEvents.push('WARNING: '+fluidName(m).toLowerCase()+' segment burst at '+m.x+','+m.y+' · repair after clearing the outlet');factory.world.dirty=true}
 export function runPipes(factory,power){
  const g=factory.world,{nodes,index,neighbors}=pipeTopology(factory.machines);
  if(!nodes.length)return;
@@ -65,7 +69,7 @@ export function runPipes(factory,power){
  for(const n of nodes){normalizePipe(n);if(n.pipeBurst){leakPipe(g,n);n.lastAction='Pipe burst · leaking '+n.pipeWater+' '+fluidName(n).toLowerCase()}else if(isClosedValve(n))n.lastAction='Valve closed';else if(isTank(n))n.lastAction=n.pipeWater>=pipeCapacity(n)?'Tank full':n.pipeWater?fluidName(n)+' stored':'Waiting for '+fluidName(n).toLowerCase();else n.lastAction=n.pipeWater?fluidName(n)+' buffered':'Waiting for '+fluidName(n).toLowerCase()}
  // Physical outlet release occurs before routing; only into free terrain.
  const ready=new Set();
- for(const n of nodes)if(isOutlet(n)&&!n.pipeBurst){const o=pipeOutlet(n);if(available(g,o.x,o.y)&&!index.has(key(o.x,o.y))){ready.add(n);if(n.pipeWater){g.set(o.x,o.y,fluidMaterial(n));n.pipeWater--;if(isOil(n))factory.oilDelivered++;else factory.pipeDelivered++;n.lastAction=fluidName(n)+' discharged'}}else n.lastAction='Outlet blocked'}
+ for(const n of nodes)if(isOutlet(n)&&!n.pipeBurst){const o=pipeOutlet(n);if(available(g,o.x,o.y)&&!index.has(key(o.x,o.y))){ready.add(n);if(n.pipeWater){g.set(o.x,o.y,fluidMaterial(n));n.pipeWater--;if(isOil(n))factory.oilDelivered++;else if(isSteam(n))factory.steamDelivered++;else factory.pipeDelivered++;n.lastAction=fluidName(n)+' discharged'}}else n.lastAction='Outlet blocked'}
  const pumped=new Set();
  for(const m of factory.machines)if(isPump(m)&&!m.pumpClosed&&!m.autoHold&&!m.safetyHold&&power.online){
   const n=pipeInlet(m,nodes);if(!n)continue;pumped.add(m); // no direct bypass around closed/misaligned valve

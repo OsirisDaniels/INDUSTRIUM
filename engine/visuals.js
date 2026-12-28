@@ -1,9 +1,9 @@
 import {cameraView} from './motion.js?v=0480';
 import {isSupport,supportGeometry} from '../js/supports.js?v=0420';
-import {isPipe,isOil,isPump,isValve,isTank,isOutlet,hydraulicKind,pipeTopology,pipeInlet,pipeOutlet,pipeCapacity,isClosedValve,pipeAcceptsPump} from '../js/pipes.js?v=0500';
+import {isPipe,isOil,isSteam,sameFluid,isPump,isValve,isTank,isOutlet,hydraulicKind,pipeTopology,pipeInlet,pipeOutlet,pipeCapacity,isClosedValve,pipeAcceptsPump} from '../js/pipes.js?v=0510';
 // INDUSTRIUM Alpha 0.15: deterministic hybrid pixel-terrain and vector-machine art.
 import {W,H,T,COLORS,REGIONS} from '../js/world.js?v=080-frontiers-final';
-import {COLORS as MACHINE_COLOURS,DEMAND,ROTATABLE_MACHINES} from '../js/factory.js?v=0500';
+import {COLORS as MACHINE_COLOURS,DEMAND,ROTATABLE_MACHINES} from '../js/factory.js?v=0510';
 const hash=(x,y,seed=0)=>{let n=Math.imul(x+seed,374761393)+Math.imul(y+seed*3,668265263);n=Math.imul(n^(n>>>13),1274126177);return(n^(n>>>16))>>>0};
 const clamp=v=>Math.max(0,Math.min(255,v|0));
 const water=new Set([T.WATER,T.OIL,T.LAVA,T.ACID]);
@@ -45,7 +45,7 @@ const palettes={
  generator:['#1b4e48','#64d8ae','#c1ffde'],solar:['#193c64','#69bde7','#d4f4ff'],wind:['#255047','#8bdfc0','#f2fff7'],waterwheel:['#1c5261','#6dc4e7','#d2f9ff'],battery:['#42542d','#a9d573','#e6f9bb'],
  drill:['#694b2b','#e9a95e','#ffe3a0'],deepdrill:['#664024','#f2a05c','#ffce86'],crystaldrill:['#4a3972','#a791ef','#e4d4ff'],excavator:['#654528','#e5aa63','#ffe0a0'],oilrig:['#2a3b65','#6f91d0','#d6e3ff'],
  furnace:['#653329','#eb8268','#ffcf8e'],kiln:['#6d3428','#dc7259','#ffd7a2'],combustor:['#6d4225','#ef9e55','#ffe0a0'],refinery:['#59343a','#e78e8b','#ffd4d0'],distiller:['#4d3861','#bd93d4','#ead8f8'],crusher:['#644a29','#d5ae6d','#fff0bc'],
- belt:['#5b5130','#d6b95e','#fff3b6'],hopper:['#3e5855','#8bbfb7','#d5f4ed'],storage:['#513f62','#bfa0da','#f3e2ff'],warehouse:['#4e3f62','#a995d7','#e6dafa'],pump:['#254c69','#58b2df','#c9edff'],oilpump:['#4f3924','#d7a349','#ffdb90'],filter:['#285a46','#78c9a1','#d9f9e8'],
+ belt:['#5b5130','#d6b95e','#fff3b6'],hopper:['#3e5855','#8bbfb7','#d5f4ed'],storage:['#513f62','#bfa0da','#f3e2ff'],warehouse:['#4e3f62','#a995d7','#e6dafa'],pump:['#254c69','#58b2df','#c9edff'],oilpump:['#4f3924','#d7a349','#ffdb90'],steampump:['#483e68','#bea9ef','#f6edff'],filter:['#285a46','#78c9a1','#d9f9e8'],
  mixer:['#365c5b','#79beb7','#d4f7f2'],sifter:['#5b4c2e','#d5ae70','#fce7b4'],press:['#574166','#c99dd7','#f5ddff'],cooler:['#285467','#8ccde6','#e6f9ff'],condenser:['#235a63','#7ed8db','#d7fcff'],
  collector:['#3f406a','#a7a6f1','#eeeaff'],stabilizer:['#3d594d','#9ed7b6','#effff5'],surveyor:['#635329','#e9c76d','#fff0b8']
 };
@@ -53,7 +53,7 @@ const mining=new Set(['drill','deepdrill','crystaldrill','excavator','oilrig']);
 const thermal=new Set(['furnace','kiln','combustor','refinery','distiller']);
 const logistics=new Set(['belt','hopper','filter','storage','warehouse','collector']);
 const power=new Set(['generator','solar','wind','waterwheel','battery']);
-const pipes=new Set(['pump','oilpump','condenser','cooler','mixer','distiller']);
+const pipes=new Set(['pump','oilpump','steampump','condenser','cooler','mixer','distiller']);
 const hex=s=>Number.parseInt(s.slice(1),16);
 export function drawMachines(g,factory,time=0,view=null,quality='Balanced'){
  if(!g)return;g.clear();
@@ -65,9 +65,9 @@ export function drawMachines(g,factory,time=0,view=null,quality='Balanced'){
   const dark=hex(p[0]),main=hex(p[1]),light=hex(p[2]),phase=time*.004+m.x*.31;
   if(isSupport(m)){g.fillStyle((m.integrity??100)<=15?0xff766e:0xbebca8,1);g.fillRect(x-7,y-5,14,10);g.lineStyle(1,0xe4e7df,.9);g.strokeRect(x-7,y-5,14,10);continue}
   if(isPipe(m)){
-   const oil=isOil(m),liquid=oil?0xd6ab55:0x64ccec,color=m.pipeBurst?0xff7967:m.pipePressure>=60?0xffc275:m.pipeWater?liquid:oil?0x776041:0x4a6373;
-   if(isTank(m)){g.fillStyle(oil?0x573c22:0x294653,1);g.fillRoundedRect(x-10,y-13,20,26,4);g.lineStyle(2,color,.95);g.strokeRoundedRect(x-10,y-13,20,26,4);const fill=20*(m.pipeWater||0)/pipeCapacity(m);g.fillStyle(liquid,.95);if(fill>0)g.fillRect(x-7,y+10-fill,14,fill);g.lineStyle(1,0xc7e5e4,.9);g.lineBetween(x-7,y-9,x-7,y+10)}
-   else if(isValve(m)){const dx=(m.dir&1)?0:1,dy=(m.dir&1)?1:0;g.lineStyle(6,color,1);g.lineBetween(x-dx*12,y-dy*12,x+dx*12,y+dy*12);g.fillStyle(oil?0x574128:0x263d49,1);g.fillRoundedRect(x-7,y-7,14,14,2);g.lineStyle(3,m.valveClosed?0xffbf73:0x8be2ba,1);g.lineBetween(x-(m.valveClosed?dy:dx)*9,y-(m.valveClosed?dx:dy)*9,x+(m.valveClosed?dy:dx)*9,y+(m.valveClosed?dx:dy)*9)}
+   const oil=isOil(m),steam=isSteam(m),liquid=oil?0xd6ab55:steam?0xd5c4fa:0x64ccec,color=m.pipeBurst?0xff7967:m.pipePressure>=60?0xffc275:m.pipeWater?liquid:oil?0x776041:steam?0x82749b:0x4a6373;
+   if(isTank(m)){g.fillStyle(oil?0x573c22:steam?0x473c65:0x294653,1);g.fillRoundedRect(x-10,y-13,20,26,4);g.lineStyle(2,color,.95);g.strokeRoundedRect(x-10,y-13,20,26,4);const fill=20*(m.pipeWater||0)/pipeCapacity(m);g.fillStyle(liquid,.95);if(fill>0)g.fillRect(x-7,y+10-fill,14,fill);g.lineStyle(1,0xc7e5e4,.9);g.lineBetween(x-7,y-9,x-7,y+10)}
+   else if(isValve(m)){const dx=(m.dir&1)?0:1,dy=(m.dir&1)?1:0;g.lineStyle(6,color,1);g.lineBetween(x-dx*12,y-dy*12,x+dx*12,y+dy*12);g.fillStyle(oil?0x574128:steam?0x4e426b:0x263d49,1);g.fillRoundedRect(x-7,y-7,14,14,2);g.lineStyle(3,m.valveClosed?0xffbf73:0x8be2ba,1);g.lineBetween(x-(m.valveClosed?dy:dx)*9,y-(m.valveClosed?dx:dy)*9,x+(m.valveClosed?dy:dx)*9,y+(m.valveClosed?dx:dy)*9)}
    else{g.fillStyle(color,1);g.fillCircle(x,y,hydraulicKind(m)==='pipe'?7:10);g.lineStyle(1,0xd7e8ee,.9);g.strokeCircle(x,y,hydraulicKind(m)==='pipe'?7:10)}continue}
   const active=!m.safetyHold&&!m.autoHold&&!m.pumpClosed&&((DEMAND[kind]||0)===0||powered),health=m.integrity??100;
   g.fillStyle(0x020b12,.58);g.fillRoundedRect(x-13,y-10,28,27,4);
@@ -111,7 +111,7 @@ export function drawMachines(g,factory,time=0,view=null,quality='Balanced'){
    g.fillStyle(0x112e38,1);g.fillRect(x-6,y-6,12,12);g.lineStyle(2,light,.8);g.strokeRect(x-6,y-6,12,12);
    g.fillStyle(main,.9);g.fillRect(x-3,y-3,6,6);
   }
-  if(['belt','filter','hopper','pump','oilpump','mixer','excavator','oilrig','distiller','condenser'].includes(kind)){
+  if(['belt','filter','hopper','pump','oilpump','steampump','mixer','excavator','oilrig','distiller','condenser'].includes(kind)){
    const dir=(m.dir||0)&3,dx=[1,0,-1,0][dir],dy=[0,1,0,-1][dir];
    g.fillStyle(0x0b2028,.95);g.fillTriangle(x+dx*11,y+dy*11,x+dx*5-dy*3,y+dy*5+dx*3,x+dx*5+dy*3,y+dy*5-dx*3);
   }
@@ -119,7 +119,7 @@ export function drawMachines(g,factory,time=0,view=null,quality='Balanced'){
   if(health<40){g.lineStyle(1.5,0xff7b72,.95);g.strokeRoundedRect(x-14,y-14,28,28,4)}
   if(!simple&&active){
    if(mining.has(kind)){const bob=Math.sin(time*.012+m.x)*3;g.lineStyle(1.5,0xffd08c,.75);g.lineBetween(x-6,y+12,x-6+bob,y+15)}
-   if(pipes.has(kind)){const flow=(time/160|0)%12;g.fillStyle(isOil(m)?0xffd580:0xa7f4f0,.8);g.fillCircle(x-6+flow,y+4,1.4)}
+   if(pipes.has(kind)){const flow=(time/160|0)%12;g.fillStyle(isOil(m)?0xffd580:isSteam(m)?0xf4edff:0xa7f4f0,.8);g.fillCircle(x-6+flow,y+4,1.4)}
    if(thermal.has(kind)){const flicker=Math.sin(time*.01+m.y)*2;g.fillStyle(0xffc075,.45);g.fillCircle(x+5,y-14+flicker,2)}
    if(kind==='battery'){g.fillStyle(0xafffd2,.65);g.fillRect(x-7,y+11,Math.max(1,14*((Math.sin(time*.001+m.x)+1)/2)),2)}
   }
@@ -129,9 +129,9 @@ export function drawPipeLinks(g,factory,camera){
  if(!g)return;g.clear();const {nodes,neighbors}=pipeTopology(factory.machines);if(!nodes.length)return;
  const view=camera?cameraView(camera,4,12):null;
  const visible=n=>!view||(n.x>=view.left&&n.x<=view.right&&n.y>=view.top&&n.y<=view.bottom);
- const line=(a,b)=>{if(!visible(a)&&!visible(b))return;const col=a.pipeBurst||b.pipeBurst?0xff766e:Math.max(a.pipePressure||0,b.pipePressure||0)>=60?0xffc275:isClosedValve(a)||isClosedValve(b)||(isPump(a)&&!pipeAcceptsPump(b,a))?0xb98954:a.pipeWater||b.pipeWater?(isOil(a)?0xe0b65e:0x63dafa):(isOil(a)?0x9a8055:0x7596a9);g.lineStyle(6,0x102531,.95);g.lineBetween(a.x*4,a.y*4,b.x*4,b.y*4);g.lineStyle(3,col,.95);g.lineBetween(a.x*4,a.y*4,b.x*4,b.y*4)};
+ const line=(a,b)=>{if(!visible(a)&&!visible(b))return;const col=a.pipeBurst||b.pipeBurst?0xff766e:Math.max(a.pipePressure||0,b.pipePressure||0)>=60?0xffc275:isClosedValve(a)||isClosedValve(b)||(isPump(a)&&!pipeAcceptsPump(b,a))?0xb98954:a.pipeWater||b.pipeWater?(isOil(a)?0xe0b65e:isSteam(a)?0xd5c4fa:0x63dafa):(isOil(a)?0x9a8055:isSteam(a)?0x9c8ab6:0x7596a9);g.lineStyle(6,0x102531,.95);g.lineBetween(a.x*4,a.y*4,b.x*4,b.y*4);g.lineStyle(3,col,.95);g.lineBetween(a.x*4,a.y*4,b.x*4,b.y*4)};
  for(const a of nodes){for(const b of neighbors.get(a))if(a.y<b.y||a.y===b.y&&a.x<b.x)line(a,b);if(isOutlet(a))line(a,pipeOutlet(a))}
- for(const p of factory.machines)if(isPump(p)){const a=pipeInlet(p,nodes);if(a){if(isOil(p)===isOil(a))line(p,a);else if(visible(p)||visible(a)){const x=(p.x+a.x)*2,y=(p.y+a.y)*2;g.lineStyle(2,0xff766e,1);g.lineBetween(p.x*4,p.y*4,x+(p.x-a.x),y+(p.y-a.y));g.lineBetween(x+(a.x-p.x),y+(a.y-p.y),a.x*4,a.y*4);g.lineBetween(x-3,y-3,x+3,y+3);g.lineBetween(x+3,y-3,x-3,y+3)}}}
+ for(const p of factory.machines)if(isPump(p)){const a=pipeInlet(p,nodes);if(a){if(sameFluid(p,a))line(p,a);else if(visible(p)||visible(a)){const x=(p.x+a.x)*2,y=(p.y+a.y)*2;g.lineStyle(2,0xff766e,1);g.lineBetween(p.x*4,p.y*4,x+(p.x-a.x),y+(p.y-a.y));g.lineBetween(x+(a.x-p.x),y+(a.y-p.y),a.x*4,a.y*4);g.lineBetween(x-3,y-3,x+3,y+3);g.lineBetween(x+3,y-3,x-3,y+3)}}}
 }
 export function drawSupportLinks(g,factory,camera){
  if(!g)return;const view=camera?cameraView(camera,4,9):null;

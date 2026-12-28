@@ -1,18 +1,18 @@
 // Alpha 0.27: procedural Phaser sprite-atlas for industrial machinery.
 // The hand-drawn machine frames share the existing runtime texture atlas.
 import {cameraView} from './motion.js?v=0480';
-import {machineArt,isMachineAnimating} from "./machine-art.js?v=0500";
-import {pipeCapacity,isTank,isValve,isOutlet,hydraulicKind} from '../js/pipes.js?v=0500';
-import {ROTATABLE_MACHINES} from '../js/factory.js?v=0500';
+import {machineArt,isMachineAnimating} from "./machine-art.js?v=0510";
+import {pipeCapacity,isTank,isValve,isOutlet,hydraulicKind} from '../js/pipes.js?v=0510';
+import {ROTATABLE_MACHINES} from '../js/factory.js?v=0510';
 const customKinds=Object.keys(machineArt);
 const thermal=new Set(['furnace','kiln','combustor','refinery','distiller']);
 const mining=new Set(['drill','deepdrill','crystaldrill','excavator','oilrig']);
-const transport=new Set(['belt','filter','hopper','pump','condenser','cooler','pipe','pipeoutlet','pipevalve','watertank','oilpump','oilpipe','oiloutlet','oilvalve','oiltank']);
+const transport=new Set(['belt','filter','hopper','pump','condenser','cooler','pipe','pipeoutlet','pipevalve','watertank','oilpump','oilpipe','oiloutlet','oilvalve','oiltank','steampump','steampipe','steamoutlet','steamvalve','steamtank']);
 const energy=new Set(['generator','wind','waterwheel','battery']);
 const groups=['thermal','mining','transport','energy','general'];
 const colors={thermal:0xe98665,mining:0xe3b66b,transport:0x74c9ce,energy:0x89e3b5,general:0xb4b7d5};
 export function createIndustrialSprites(scene,factory){
- const atlasKey='industrium-industrial-050';
+ const atlasKey='industrium-industrial-051';
  if(!scene.textures.exists(atlasKey)){
   const g=scene.make.graphics({x:0,y:0},false);
   const atlas=document.createElement('canvas');atlas.width=32*5;atlas.height=32*(groups.length+customKinds.length);

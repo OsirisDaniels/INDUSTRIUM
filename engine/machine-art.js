@@ -62,6 +62,11 @@ export const machineArt = {
  pipevalve(r,f){r(2,12,28,8,'#526e76');r(2,13,28,4,'#a8c4c4');r(4,10,3,12,'#73949a');r(25,10,3,12,'#73949a');r(10,8,12,16,'#354c58');r(11,10,10,12,'#b4a581');r(14,11,4,10,'#223b46');if(f===0){r(14,4,4,18,'#df914e');r(12,4,8,4,'#f7c274');r(12,15,8,3,'#efad6e')}else{r(9,4,14,4,'#9be6cc');r(15,8,2,6,'#c0e6d5');r(5+f*4,14,3,3,'#70d9ec')}},
  watertank(r,f){r(6,27,20,3,'#28434e');r(4,12,24,7,'#648f99');r(12,4,8,24,'#6c969f');r(7,5,18,23,'#274653');r(8,6,16,21,'#829da5');r(10,8,12,17,'#244954');r(11,24-f*4,10,f?f*4:1,f?'#5abbd5':'#53717a');r(11,9,2,15,'#9cc3c6');r(15,25,5,2,'#c6d8d5');r(7,4,18,3,'#aec6c7');r(7,26,18,3,'#64858c')},
  pipeoutlet(r,f){r(3,10,16,12,'#4d7f8b');r(4,12,12,3,'#a2bec0');r(13,8,6,16,'#365964');r(18,11,10,10,'#8cb7be');r(26,10,3,12,'#bfd9d9');if(f){r(25,14,5,3,'#8df1ff');r(27,18,3,2,'#63b5e5')}},
+ steampump(r,f){machineArt.pump(steamPaint(r),f);r(7,8,4,2,'#e2d6fc');r(14,8,4,2,'#e2d6fc')},
+ steampipe(r,f){machineArt.pipe(steamPaint(r),f);r(8,10,4,2,'#f5edff');r(20,20,4,2,'#f5edff')},
+ steamvalve(r,f){machineArt.pipevalve(steamPaint(r),f);r(4,10,4,2,'#e4d5ff');r(24,10,4,2,'#e4d5ff')},
+ steamtank(r,f){machineArt.watertank(steamPaint(r),f);r(8,4,5,2,'#f5edff');r(19,4,5,2,'#f5edff')},
+ steamoutlet(r,f){machineArt.pipeoutlet(steamPaint(r),f);r(5,10,4,2,'#f5edff');r(11,10,4,2,'#f5edff')},
  oilpump(r,f){machineArt.pump(oilPaint(r),f);r(7,8,4,2,'#f5c46e');r(14,8,4,2,'#f5c46e')},
  oilpipe(r,f){machineArt.pipe(oilPaint(r),f);r(8,10,4,2,'#ffd67e');r(20,20,4,2,'#ffd67e')},
  oilvalve(r,f){machineArt.pipevalve(oilPaint(r),f);r(4,10,4,2,'#f1bd63');r(24,10,4,2,'#f1bd63')},
@@ -88,6 +93,8 @@ export const machineArt = {
 
 const oilPalette={"#42747d":"#765332","#337783":"#8d6430","#91c8ce":"#e2b96c","#618b93":"#9d7842","#92b8bb":"#e3bd77","#173f53":"#392d20","#6be2f3":"#ffcf75","#427c99":"#996b33","#a3f4ff":"#ffe098","#547985":"#856439","#9cb6ba":"#c8a66b","#375964":"#503a24","#899fa4":"#a68c5f","#7fe6ee":"#e7b451","#3e6c81":"#684521","#dae0d5":"#f8db9b","#526e76":"#765838","#a8c4c4":"#d8b97d","#73949a":"#a58450","#354c58":"#534128","#b4a581":"#b69160","#223b46":"#3e2c1d","#70d9ec":"#e0b65e","#28434e":"#4b3622","#648f99":"#947347","#6c969f":"#9b7a49","#274653":"#5c4227","#829da5":"#ae905d","#244954":"#3f2d20","#5abbd5":"#bd8838","#53717a":"#785b39","#9cc3c6":"#e2c48c","#c6d8d5":"#e8ce98","#aec6c7":"#d3ad68","#64858c":"#957245","#4d7f8b":"#897044","#a2bec0":"#d0b078","#365964":"#513c27","#8cb7be":"#c09d61","#bfd9d9":"#f0d39a","#8df1ff":"#ffda88","#63b5e5":"#c59b4b"};
 const oilPaint=r=>(x,y,w,h,c)=>r(x,y,w,h,oilPalette[c]||c);
+const steamPalette={"#42747d":"#75678f","#337783":"#8273a5","#91c8ce":"#d5c4f4","#618b93":"#9a8eb2","#92b8bb":"#dbcaf4","#173f53":"#3d3657","#6be2f3":"#e9d9ff","#427c99":"#756598","#a3f4ff":"#faf3ff","#547985":"#8b7ba5","#9cb6ba":"#beb3d9","#375964":"#51446c","#899fa4":"#a69aba","#7fe6ee":"#e1d3fa","#3e6c81":"#685980","#dae0d5":"#f4edff","#526e76":"#77698e","#a8c4c4":"#cfc4e6","#73949a":"#a896c1","#354c58":"#51456b","#b4a581":"#b7a4cf","#223b46":"#3d3558","#70d9ec":"#d4bff4","#28434e":"#473c65","#648f99":"#9686b6","#6c969f":"#9e8dc0","#274653":"#51436e","#829da5":"#a99bc2","#244954":"#473c62","#5abbd5":"#c3a9ee","#53717a":"#786994","#9cc3c6":"#decff8","#c6d8d5":"#ece3fa","#aec6c7":"#cfc1e8","#64858c":"#9b8bb5","#4d7f8b":"#8b7ca8","#a2bec0":"#c7badd","#365964":"#53466f","#8cb7be":"#b2a1cf","#bfd9d9":"#f0e4ff","#8df1ff":"#f7efff","#63b5e5":"#c4acee"};
+const steamPaint=r=>(x,y,w,h,c)=>r(x,y,w,h,steamPalette[c]||c);
 function base(r,c){r(3,26,26,3,'#172a31');r(4,24,24,3,c);r(6,28,5,2,'#647c80');r(21,28,5,2,'#647c80')}
 function heat(r,f,large){base(r,'#a77860');r(4,7,24,17,'#72544d');r(6,8,20,3,'#c78f68');r(7,12,18,12,'#3c3438');r(10,14,12,8,f?'#f38f51':'#974b43');r(13,16-(f%3),6,6+(f%3),f?'#ffda8e':'#af654c');if(large)r(23,3,4,6,'#b9a08c')}
 function depot(r,f,wide){base(r,'#8d9c8c');r(4,6,24,20,'#647e79');r(4,5,24,4,'#adba9e');r(6,10,wide?20:13,14,'#3b5b59');for(let i=0;i<(wide?4:3);i++)r(7+i*4,12,2,10,'#9cae9a');if(!wide){r(21,12,5,12,'#a9b59c');r(22,14,3,3,f?'#e9c774':'#c7d5b8')}else r(9+f*3,18,4,3,'#ddc48c')}
@@ -96,14 +103,14 @@ export function isMachineAnimating(m,power) {
  if(m.autoHold||m.safetyHold||m.integrity===0)return false;
  const action=m.lastAction||'';
  if(m.kind==='support')return false;
- if(['watertank','oiltank'].includes(m.kind))return false;
- if(['pipevalve','oilvalve'].includes(m.kind))return !m.pipeBurst&&!m.valveClosed&&m.pipeWater>0;
- if(['pipe','pipeoutlet','oilpipe','oiloutlet'].includes(m.kind))return !m.pipeBurst&&(m.pipeWater>0||/^(Water|Oil) discharged$/.test(action));
+ if(['watertank','oiltank','steamtank'].includes(m.kind))return false;
+ if(['pipevalve','oilvalve','steamvalve'].includes(m.kind))return !m.pipeBurst&&!m.valveClosed&&m.pipeWater>0;
+ if(['pipe','pipeoutlet','oilpipe','oiloutlet','steampipe','steamoutlet'].includes(m.kind))return !m.pipeBurst&&(m.pipeWater>0||/^(Water|Oil|Steam) discharged$/.test(action));
  if(m.kind==='generator'||m.kind==='wind'||m.kind==='solar')return true;
  if(m.kind==='waterwheel')return !!power?.waterFlow;
  if(m.kind==='combustor')return m.burn>0;
  if(m.kind==='battery')return /^(Charging|Powering grid)/.test(action);
- if(['pump','oilpump'].includes(m.kind)&&m.pumpClosed)return false;
+ if(['pump','oilpump','steampump'].includes(m.kind)&&m.pumpClosed)return false;
  if(!power?.online&&!['belt','storage','warehouse'].includes(m.kind))return false;
  return /^(Mining|Sending|Receiving|Collected|Released|Extracting|Excavating|Crushing|Smelting|Sifting|Firing|Pressing|Freezing|Hydrating|Recovering|Condensing|Contained|Survey marker|Searching beneath|Pumping|Feeding pipe|Pumped|Banked)/.test(action);
 }
