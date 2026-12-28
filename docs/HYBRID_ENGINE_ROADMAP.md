@@ -59,7 +59,7 @@ The generator, mining drill, conveyor and water pump have dedicated hand-drawn s
 
 The Android launcher bundles Phaser and the game for offline play. Save codes in World management transfer a factory between browser and app.
 
-## Stage 5: Worker evaluation (planned)
+## Stage 5: Worker evaluation (initial lab implemented; shipping gated)
 
 Profile the full simulation, then test worker-owned physics using transferable snapshots and a command queue. Keep factory, player, machine placement, saves and world physics synchronized. Only ship worker mode if it produces a measured improvement on actual mobile devices.
 
@@ -72,7 +72,7 @@ Profile the full simulation, then test worker-owned physics using transferable s
 5. Fallback mode remains usable on lower-end phones.
 6. Every new physics rule has deterministic test fixtures and a bounded work budget.
 
-**Status (Alpha 0.35):** Stages 1–3 have initial implementations; Stage 4 includes camera-aware rendering and the first runtime machine sprite atlas. Stage 5 remains planned. Pipe failures, advanced structural supports, authored sprite assets and GPU shaders remain unfinished. Android gameplay and FPS require device validation.
+**Status (Alpha 0.35):** Stages 1–3 have initial implementations; Stage 4 includes camera-aware rendering and the first runtime machine sprite atlas. Stage 5 was planned at this release. Pipe failures, advanced structural supports, authored sprite assets and GPU shaders remain unfinished. Android gameplay and FPS require device validation.
 
 ## Alpha 0.36 preview
 - Fix persisted sprite preference; save immediately on confirmed construction and on page visibility transitions.
@@ -90,3 +90,12 @@ Profile the full simulation, then test worker-owned physics using transferable s
 - Local simulated rival businesses ship distinct resource types and reinvest in capacity. Demand shocks and rival/player shipments affect bounded independent commodity quotes every 30 factory cycles.
 - Player spot sales settle at current commodity prices; fixed supply contracts remain fixed during their offer window. Market and CORE show spot-vs-contract choices, headlines, rankings by actual last-window trading turnover, and news history.
 - Market state, competitor activity, player shipments and history persist in the existing factory save. Older saves start with their existing market multiplier and new rival economy state. No outsider can access or change the factory.
+
+## Alpha 0.39 engine preview — Stage 5.1 profiling and worker prototype
+
+- Settings → Diagnostics → Record 10 seconds measures active gameplay: average frame cadence, p95 frame interval, frames over 33 ms, and CPU update cost by terrain, environmental, hybrid and structural physics, factory/CORE and render preparation. Recordings stop automatically, or when paused/hidden; no save fields, network requests, or persisted settings. This measures CPU update code, not GPU execution.
+- The isolated terrain lab (`tests/worker-lab.html`, serve repository over HTTP) runs the real World simulation in a dedicated module worker with a bounded ordered command queue and transferable copies of grid, age, block and active-chunk state. One outstanding request at a time; compares the complete snapshot with the synchronous World after each step. No game worker switch is exposed yet. `node tests/alpha039.test.mjs` independently checks bounded profiling, command validation and deterministic snapshots.
+- **Measured on cloud Chromium with 360×800 touch viewport, software WebGL, not physical Android:** small factory: 58.0 FPS, p95 22.7 ms, 9 intervals over 33 ms, terrain 71% of measured CPU update work. Seed-42 disposable 96-machine mixed factory (Balanced profile): 58.8 FPS, p95 20.1 ms, 3 intervals over 33 ms; terrain 53%, render preparation 19%, factory/CORE 12%. These are single illustrative 10-second samples; they do not establish a phone performance improvement.
+- **Terrain-only worker result:** 480 ticks across two world seeds and 1/4-tick batches matched the canonical synchronous implementation exactly, including material age, machine blocks, world tick, active chunks and counters. Snapshots transfer 115,350 bytes. Median one-step synchronous CPU cost 0.5–0.6 ms, worker round trip 0.9 ms; four-step synchronous 2.2–2.3 ms, worker round trip 2.7–4.4 ms. Offloading frees the calling thread while waiting, but round trips were slower and the lab has no concurrent factory/render workload.
+- **Stage 5.2 still planned:** establish one authority and an ordered protocol for all interleaved world mutations (including direct writes by the factory/environment), collision reads, machine placement, save/load, pause/reset and back-pressure. Capture Android FPS, p95, tick throughput and update costs on matched busy and quiet workloads with and without the worker. Only enable the worker if full-game state remains equivalent and a real device demonstrates a meaningful gain. Keep synchronous mode as the fallback.
+- Pipe networks, advanced supports, authored assets and GPU shaders remain open. Existing Alpha 0.38 saves and the original Android signing identity must remain compatible.

@@ -1,0 +1,33 @@
+<!doctype html><meta charset="utf-8"><title>INDUSTRIUM terrain worker lab</title><pre id="result">Running…</pre>
+<script type="module">
+import {World,T} from '../js/world.js';
+import {snapshot,transferList,advance} from './world-worker-protocol.js';
+const output=document.querySelector('#result');
+const same=(a,b)=>Object.keys(a).every(k=>a[k] instanceof Uint8Array?a[k].length===b[k].length&&a[k].every((v,i)=>v===b[k][i]):a[k]===b[k]);
+const median=ns=>ns.slice().sort((a,b)=>a-b)[Math.floor(ns.length/2)];
+async function run(seed,batch){
+ const a=new World();a.generate(seed);
+ const worker=new Worker('./world-worker.js',{type:'module'});
+ let id=0,wait=null;
+ worker.onmessage=e=>{const r=e.data;if(!wait||r.id!==wait.id)return;const {resolve,reject,timer}=wait;wait=null;clearTimeout(timer);r.error?reject(Error(r.error)):resolve(r)};
+ worker.onerror=e=>{if(wait){clearTimeout(wait.timer);wait.reject(Error(e.message));wait=null}};
+ function ask(data,transfer=[]){
+  id++;return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{wait=null;reject(Error('Worker timed out'))},5000);wait={id,resolve,reject,timer};worker.postMessage({...data,id},transfer)});
+ }
+ try{
+  const initial=snapshot(a);await ask({type:'init',state:initial},transferList(initial));
+  let main=[],roundtrip=[],workerCPU=[],bytes=0;
+  for(let i=0;i<120/batch;i++){
+   const commands=[{kind:'paint',x:20+i%80,y:65,material:T.WATER,radius:2},{kind:'block',x:80,y:70,on:i%2===0},{kind:'set',x:110,y:50,material:T.SAND}];
+   const start=performance.now();advance(a,commands,batch);const elapsed=performance.now()-start;
+   const begin=performance.now();const r=await ask({type:'step',commands,steps:batch});const round=performance.now()-begin;
+   const expected=snapshot(a);if(!same(expected,r.state))throw Error('State mismatch tick '+a.tick);
+   bytes=transferList(r.state).reduce((n,b)=>n+b.byteLength,0);
+   if(i>=5){main.push(elapsed);workerCPU.push(r.computeMs);roundtrip.push(round)}
+  }
+  return {seed,batch,verifiedTicks:a.tick,snapshotBytes:bytes,mainMedianMs:median(main),workerComputeMedianMs:median(workerCPU),roundtripMedianMs:median(roundtrip)};
+ }finally{worker.terminate()}
+}
+try{const results=[];for(const seed of [42,137])for(const batch of [1,4])results.push(await run(seed,batch));output.textContent=JSON.stringify({status:'PASS',results},null,2)}
+catch(e){output.textContent=JSON.stringify({status:'FAIL',error:e.message})}
+</script>
