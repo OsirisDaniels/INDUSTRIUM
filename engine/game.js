@@ -1,4 +1,5 @@
-import {createTerrainSync} from './terrain-sync.js?v=0400';
+import {createTerrainSync} from './terrain-sync.js?v=0450';
+import {runMatchedBenchmark,benchmarkReport} from './matched-benchmark.js?v=0450';
 import {createSimulationCycle} from './simulation-cycle.js?v=0420';
 import {createProfiler} from './profiler.js?v=0390';
 import {decodeFactorySave} from './save-transfer.js?v=0350';
@@ -55,7 +56,7 @@ const cycle=createSimulationCycle({dynamics,hybrid,structures,factory,autonomy,l
  delivery:()=>{saveEngine(true);operations?.render();coreUI?.render()},pipeBurst:()=>saveEngine(true),structureEvent:()=>saveEngine(true),
  event:msg=>{notice(msg);if(/damage|lost|overheat|warning|failure/i.test(msg))sound.play('warning')}
 }});
-let profileTick=0,profileWorkerStats=null,profileMode='';
+let profileTick=0,profileWorkerStats=null,profileMode='',profileStartedAt=0,benchmarkController=null;
 function syncWorkerUI(){
  const s=terrainSync.stats,b=$('workerToggle');
  b.textContent=s.enabled?'Worker On':'Worker Off';b.classList.toggle('active',s.enabled);b.setAttribute('aria-pressed',String(s.enabled));
@@ -64,14 +65,30 @@ function syncWorkerUI(){
  if($('workerStatus').textContent!==text)$('workerStatus').textContent=text;
 }
 function invalidateTerrain(){terrainSync.cancel();syncWorkerUI()}
-function resetTerrainProfile(){invalidateTerrain();stopProfile('Stopped when factory changed')}
+function resetTerrainProfile(){cancelBenchmark();invalidateTerrain();stopProfile('Stopped when factory changed')}
 function showProfile(message='Recording complete'){
- const r=profiler.result(),w=terrainSync.stats,base=profileWorkerStats||w;$('profileStart').textContent='Record 10 seconds';
- $('profileResult').textContent=message+' · '+r.frames+' frame intervals\n'+r.fps+' FPS average · '+r.p95+' ms p95 · '+r.over33+' frames over 33 ms\n'+r.stages.map(s=>s.label+': '+s.ms+' ms ('+s.share+'%)').join('\n')+'\nTerrain ticks: '+Math.max(0,world.tick-profileTick)+' · '+Math.max(0,w.commits-base.commits)+' worker commits · '+Math.max(0,w.stale-base.stale)+' stale replays\nMode: '+profileMode+' → '+(w.enabled&&speed===1?'Worker':'Main thread')+'\nCPU update timings only; worker compute and GPU work are not separately measured.';
+ const r=profiler.result(),w=terrainSync.stats,base=profileWorkerStats||w,seconds=Math.max(.001,(performanceNow()-profileStartedAt)/1000),ticks=Math.max(0,world.tick-profileTick);$('profileStart').textContent='Record 10 seconds';
+ $('profileResult').textContent=message+' · '+r.frames+' frame intervals\n'+r.fps+' FPS average · '+r.p95+' ms p95 · '+r.over33+' frames over 33 ms\n'+r.stages.map(s=>s.label+': '+s.ms+' ms ('+s.share+'%)').join('\n')+'\nTerrain ticks: '+ticks+' ('+(ticks/seconds).toFixed(1)+' ticks/s) · '+Math.max(0,w.commits-base.commits)+' worker commits · '+Math.max(0,w.stale-base.stale)+' stale replays\nMode: '+profileMode+' → '+(w.enabled&&speed===1?'Worker':'Main thread')+'\nWorker copy '+Math.max(0,w.copyMs-base.copyMs).toFixed(2)+' ms · validation '+Math.max(0,w.validationMs-base.validationMs).toFixed(2)+' ms · apply '+Math.max(0,w.applyMs-base.applyMs).toFixed(2)+' ms · returned compute '+Math.max(0,w.workerMs-base.workerMs).toFixed(2)+' ms. GPU work is not measured.';
 }
 function stopProfile(message){if(profiler.active){profiler.stop();showProfile(message)}}
-function profileStart(){if(profiler.active){stopProfile('Stopped early');return}if(paused){notice('Resume the factory to record performance');return}profileTick=world.tick;profileWorkerStats=terrainSync.stats;profileMode=terrainSync.enabled&&speed===1?'Worker':'Main thread';profiler.start();$('profileStart').textContent='Stop recording';$('profileResult').textContent='Recording for 10 seconds. Keep playing, or leave this panel open.'}
-document.addEventListener('visibilitychange',()=>{updateGPU();if(document.hidden){invalidateTerrain();stopProfile('Stopped when app was hidden')}});
+function profileStart(){if(profiler.active){stopProfile('Stopped early');return}if(paused){notice('Resume the factory to record performance');return}profileTick=world.tick;profileStartedAt=performanceNow();profileWorkerStats=terrainSync.stats;profileMode=terrainSync.enabled&&speed===1?'Worker':'Main thread';profiler.start();$('profileStart').textContent='Stop recording';$('profileResult').textContent='Recording for 10 seconds. Keep playing, or leave this panel open.'}
+function cancelBenchmark(){benchmarkController?.abort()}
+async function startBenchmark(){
+ if(benchmarkController){cancelBenchmark();return}
+ if(!scene||document.hidden){notice('Open the factory before running diagnostics');return}
+ stopProfile('Stopped for matched diagnostic');paused=true;acc=0;invalidateTerrain();refreshButtons();
+ const c=new AbortController();benchmarkController=c;
+ const b=$('benchmarkStart'),status=$('benchmarkStatus'),result=$('benchmarkResult'),copy=$('benchmarkCopy');
+ b.textContent='Cancel benchmark';copy.disabled=true;result.value='Running isolated factories…';status.textContent='Preparing disposable worlds. Your factory is paused.';
+ try{
+  const report=await runMatchedBenchmark({signal:c.signal,onProgress:p=>{status.textContent=p.load+' · '+p.mode+' · '+p.completed+'/'+p.ticks+' ticks'}});
+  result.value=benchmarkReport(report);copy.disabled=false;status.textContent=report.passed?(report.workerAvailable?'Complete · exact quiet and busy state match':'Complete · state match, worker fell back'):'Complete · state mismatch: keep worker off';
+  notice('Diagnostic finished. Your factory remains paused.');
+ }catch(e){result.value=c.signal.aborted?'Cancelled. Disposable worlds discarded.':'Diagnostic failed: '+(e.message||e);status.textContent=c.signal.aborted?'Cancelled':'Diagnostic failed';copy.disabled=false}
+ finally{if(benchmarkController===c){benchmarkController=null;b.textContent='Run matched benchmark'}}
+}
+async function copyBenchmark(){const field=$('benchmarkResult');try{await navigator.clipboard.writeText(field.value);notice('Benchmark report copied')}catch(e){field.focus();field.select();notice('Select and copy the report')}}
+document.addEventListener('visibilitychange',()=>{updateGPU();if(document.hidden){cancelBenchmark();invalidateTerrain();stopProfile('Stopped when app was hidden')}});
 const valid=(x,y)=>x>=0&&y>=0&&x<W&&y<H;
 function status(){
  const p=factory.power(),c=scene?.cameras.main,x=c?Math.max(0,Math.min(W-1,Math.floor(c.midPoint.x/SCALE))):0;
@@ -124,7 +141,7 @@ function updateGPU(time=worldTime){
  return state
 }
 function makeTools(){
- $('profileStart').onclick=profileStart;
+ $('profileStart').onclick=profileStart;$('benchmarkStart').onclick=startBenchmark;$('benchmarkCopy').onclick=copyBenchmark;
  $('workerToggle').onclick=()=>{stopProfile('Stopped when engine mode changed');terrainSync.enable(!terrainSync.enabled);syncWorkerUI();notice(terrainSync.enabled?'Experimental terrain worker enabled at 1× speed':'Standard engine enabled')};syncWorkerUI();
  const mat=$('materials'),machines=$('factoryTools');
  for(const [name,id] of materialNames){if(id===-1)continue;const b=document.createElement('button');b.textContent=name;b.dataset.material=id;b.dataset.restricted=restrictedMaterials.has(id)?'1':'0';if(id>=0&&COLORS[id]){const color=COLORS[id];b.style.borderLeft='4px solid rgb('+color.join(',')+')'}b.onclick=()=>{if(!factory.creative&&id!==-1){notice('Career Mode: free material spawning is locked. Use Excavate or switch to Creative.');sound.play('error');return}material=id;mode='paint';refreshButtons();sound.play('select');notice(name+' tool selected')};mat.append(b)}
@@ -133,7 +150,7 @@ function makeTools(){
  $('buildConfirm').onclick=()=>{if(mode==='build'&&buildCell)placeBuilding(buildCell)};
  $('buildRotate').onclick=()=>{buildDirection=(buildDirection+1)%4;refreshBuildControls()};
  $('buildCancel').onclick=()=>{buildCell=null;hoverCell=null;refreshBuildControls()};
- $('pause').onclick=()=>{paused=!paused;if(paused)invalidateTerrain();sound.play(paused?'pause':'resume');refreshButtons()};
+ $('pause').onclick=()=>{paused=!paused;if(paused)invalidateTerrain();else cancelBenchmark();sound.play(paused?'pause':'resume');refreshButtons()};
  $('speed').onclick=()=>{speed=speed===1?2:speed===2?4:1;invalidateTerrain();sound.play('click');refreshButtons()};
  $('gpuEffects').onclick=()=>{gpuRequested=!gpuRequested;gpuLabel='';updateGPU();notice(gpuRequested?'Optional GPU fluid lighting requested':'GPU fluid lighting off')};
  $('effects').onclick=()=>{showEffects=!showEffects;$('effects').classList.toggle('active',showEffects);$('effects').textContent='Effects '+(showEffects?'On':'Off');if(!showEffects){fxGraphics?.clear();hybridGraphics?.clear();structureGraphics?.clear()}updateGPU()};
@@ -446,8 +463,8 @@ function focusTerrain(x,y){mode='pan';player.follow=false;hoverCell=null;refresh
 operations=createOperations(factory,{notice,save:()=>saveEngine(true),status,focusMachine,focusTerrain});
 coreUI=createCoreUI({core,living,intelligence,autonomy,factory,notice,save:()=>saveEngine(true),sound,focusMachine,focusTerrain});
 migration=createMigration({world,factory,dynamics,living,intelligence,autonomy,player,core,structures,save:()=>saveEngine(true),refresh:()=>{resetTerrainProfile();operations?.resetOverview();renderTerrain();renderMachines();status();operations?.render();shell?.refreshCatalog();shell?.updateMenu();coreUI?.render()},notice,travel:i=>travel(i*60+30,90)});
-shell=createGameShell({world,factory,dynamics,operations,migration,notice,onTravel:travel,onNewWorld:newWorld,onPause:p=>{paused=!!p;acc=0;if(paused)invalidateTerrain();refreshButtons()},onSave:saveEngine,onBrush:n=>{brush=n},onCreativeChange:creative=>{if(!creative){material=-1;if(mode==='paint')notice('Career Mode: excavation only')}refreshButtons()}});
+shell=createGameShell({world,factory,dynamics,operations,migration,notice,onTravel:travel,onNewWorld:newWorld,onPause:p=>{paused=!!p;acc=0;if(paused)invalidateTerrain();else cancelBenchmark();refreshButtons()},onSave:saveEngine,onBrush:n=>{brush=n},onCreativeChange:creative=>{if(!creative){material=-1;if(mode==='paint')notice('Career Mode: excavation only')}refreshButtons()}});
 $('coreOpen').onclick=()=>{shell.openSheet('industry',true);coreUI.show()};
 shell.setMenu(true);startPhaser();
-window.addEventListener('pagehide',()=>{invalidateTerrain();stopProfile('Stopped when app was hidden');if(scene)saveEngine(true)});
+window.addEventListener('pagehide',()=>{cancelBenchmark();invalidateTerrain();stopProfile('Stopped when app was hidden');if(scene)saveEngine(true)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&scene)saveEngine(true)});

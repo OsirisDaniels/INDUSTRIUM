@@ -1,8 +1,9 @@
 // At most one speculative worker tick is in flight. Commit only at an update boundary,
 // after proving no player/factory/terrain edit has changed the authoritative base.
-import {snapshot,transferList,matches,apply,validResult} from './terrain-state.js?v=0400';
-const makeWorker=()=>new Worker(new URL('./terrain-worker.js?v=0400',import.meta.url),{type:'module'});
+import {copySnapshot,reuseCount,transferList,matches,apply,validResult} from './terrain-state.js?v=0450';
+const makeWorker=()=>new Worker(new URL('./terrain-worker.js?v=0450',import.meta.url),{type:'module'});
 export function createTerrainSync({spawn=makeWorker,clock=()=>performance.now(),timeout=750}={}){
+ let baseSlot={},packetSlot={},copyMs=0,validationMs=0,applyMs=0,roundTripMs=0,workerMs=0,reusedArrays=0,copiedArrays=0,dispatches=0,received=0;
  let enabled=false,worker=null,pending=null,serial=0,error='',commits=0,stale=0,fallbacks=0,cancelled=0,syncSteps=0;
  function cancel(){
   if(pending)cancelled++;
@@ -11,10 +12,10 @@ export function createTerrainSync({spawn=makeWorker,clock=()=>performance.now(),
  }
  function enable(on){
   cancel();enabled=!!on;error='';
-  if(enabled){commits=0;stale=0;fallbacks=0;cancelled=0;syncSteps=0}
+  baseSlot={};packetSlot={};if(enabled){commits=0;stale=0;fallbacks=0;cancelled=0;syncSteps=0;copyMs=validationMs=applyMs=roundTripMs=workerMs=reusedArrays=copiedArrays=dispatches=received=0}
  }
  function sync(w){w.simulate();syncSteps++;return 'sync'}
- function fail(w,message){error=String(message);enabled=false;fallbacks++;cancel();return sync(w)}
+ function fail(w,message){error=String(message);enabled=false;fallbacks++;cancel();baseSlot={};packetSlot={};return sync(w)}
  function advance(w,allowWorker=true){
   if(!enabled||!allowWorker){if(pending||worker)cancel();return sync(w)}
   if(pending){
@@ -23,24 +24,27 @@ export function createTerrainSync({spawn=makeWorker,clock=()=>performance.now(),
    const p=pending;pending=null;
    // Direct array edits are legal in older simulation modules. Compare all terrain state,
    // not just a version counter, to prevent a result from overwriting those edits.
-   if(!matches(w,p.base)){stale++;return sync(w)}
-   if(!validResult(p.base,p.response))return fail(w,'Invalid worker result');
-   apply(w,p.response);commits++;return 'worker';
+   const v=clock();const current=matches(w,p.base);
+   if(!current){validationMs+=Math.max(0,clock()-v);stale++;return sync(w)}
+   const valid=validResult(p.base,p.response);validationMs+=Math.max(0,clock()-v);
+   if(!valid)return fail(w,'Invalid worker result');
+   const a=clock();apply(w,p.response);applyMs+=Math.max(0,clock()-a);packetSlot=p.response;commits++;return 'worker';
   }
   try{
    if(!worker){
     const instance=spawn();worker=instance;
     instance.onmessage=e=>{
      if(worker!==instance||!pending||e.data?.id!==pending.id||pending.response||pending.error)return;
-     if(e.data.error)pending.error=e.data.error;else pending.response=e.data.state||{};
+     if(e.data.error)pending.error=e.data.error;else {pending.response=e.data.state||{};received++;roundTripMs+=Math.max(0,clock()-pending.started);if(Number.isFinite(e.data.computeMs)&&e.data.computeMs>=0)workerMs+=e.data.computeMs}
     };
     instance.onerror=e=>{if(worker===instance){e.preventDefault?.();if(pending)pending.error=e.message||'Worker could not run';else {error=e.message||'Worker could not run';enabled=false;fallbacks++;cancel()}}};
     instance.onmessageerror=()=>{if(worker===instance&&pending)pending.error='Worker message could not be decoded'};
    }
-   const base=snapshot(w),packet=snapshot(w),id=++serial;
+   const t=clock(),reuseBase=reuseCount(w,baseSlot),base=copySnapshot(w,baseSlot),reusePacket=reuseCount(base,packetSlot),packet=copySnapshot(base,packetSlot),id=++serial;
+   reusedArrays+=reuseBase+reusePacket;copiedArrays+=8;copyMs+=Math.max(0,clock()-t);dispatches++;packetSlot={};
    pending={id,base,started:clock(),response:null,error:null};
    worker.postMessage({id,state:packet},transferList(packet));return 'waiting';
   }catch(e){return fail(w,e.message||'Worker unavailable')}
  }
- return {enable,cancel,advance,get enabled(){return enabled},get stats(){return {enabled,pending:!!pending,commits,stale,fallbacks,cancelled,syncSteps,error}}};
+ return {enable,cancel,advance,get enabled(){return enabled},get stats(){return {enabled,pending:!!pending,commits,stale,fallbacks,cancelled,syncSteps,error,copyMs,validationMs,applyMs,roundTripMs,workerMs,reusedArrays,copiedArrays,dispatches,received}}};
 }

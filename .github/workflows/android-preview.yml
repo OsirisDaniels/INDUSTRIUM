@@ -24,6 +24,7 @@ jobs:
           node tests/alpha042.test.mjs
           node tests/alpha043.test.mjs
           node tests/alpha044.test.mjs
+          node tests/alpha045.test.mjs
       - name: Render authored sprite gallery in Chromium
         shell: bash
         run: |
@@ -51,6 +52,16 @@ jobs:
         with:
           name: gpu-fluid-game
           path: ${{ runner.temp }}/gpu-fluid-*.png
+      - name: Run matched diagnostic in actual phone-size game
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/benchmark-browser.cjs
+      - name: Preserve matched benchmark report and screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: matched-engine-benchmark
+          path: ${{ runner.temp }}/matched-benchmark-*
       - name: Prepare Android SDK
         shell: bash
         run: |
