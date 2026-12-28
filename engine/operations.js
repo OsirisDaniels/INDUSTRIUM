@@ -1,10 +1,10 @@
 // Operations UI is isolated from the Phaser rendering scene.
-import {ROTATABLE_MACHINES} from '../js/factory.js?v=0410';
-import {CATALOG} from '../js/catalog.js?v=0410';
+import {ROTATABLE_MACHINES} from '../js/factory.js?v=0420';
+import {CATALOG} from '../js/catalog.js?v=0420';
 const $=id=>document.getElementById(id);
 const research={drill:['Extraction',30],refining:['Metallurgy',40],energy:['Generation',45],sifting:['Separation',40],logistics:['Logistics',55],survey:['Geology',60],petro:['Petrochemistry',75],grid:['Power grid',65],stability:['Hazard control',90]};
 const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-export function createOperations(factory,{notice,save,status,focusMachine}){
+export function createOperations(factory,{notice,save,status,focusMachine,focusTerrain}){
  let tab='overview',selected=null,lastEconomyRound=-1;
  const tabs=['Overview','Career','Research','Market','Economy','Inspector'];
  const windowSize=30;
@@ -18,7 +18,7 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
  function updateOverview(){
   if(tab!=='overview'||root.hidden||$('gameSheet').hidden||root.closest('[data-section]').hidden)return;
   const power=factory.power();
-  const groups=new Map([['Safety shutdown',[]],['Insufficient power',[]],['Output blocked',[]],['Buffer full',[]],['High pipe pressure',[]],['Pipe burst',[]]]);
+  const groups=new Map([['Safety shutdown',[]],['Insufficient power',[]],['Output blocked',[]],['Buffer full',[]],['High pipe pressure',[]],['Pipe burst',[]],['Support overloaded',[]],['Support unanchored',[]],['Support failed',[]]]);
   for(const machine of factory.machines){
    const {condition}=factory.diagnose(machine,power);
    groups.get(condition)?.push(machine);
@@ -30,7 +30,9 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
    '<details class="operation faultGroup" data-fault="'+name+'" open><summary>'+name+' · '+machines.length+'</summary>'+
    machines.map(m=>'<button type="button" data-machine-focus="'+m.x+','+m.y+'">'+esc(CATALOG[m.kind]?.title||m.kind)+' · '+m.x+', '+m.y+'</button>').join('')+'</details>').join('');
   const pipeStats=factory.machines.some(m=>m.kind==='pipe'||m.kind==='pipeoutlet')?'<p class="metricsLine">Pipes: '+factory.pipeDelivered+' water delivered · '+factory.pipeBursts+' bursts</p>':'';
-  const markup=production+pipeStats+'<p class="metricsLine">'+(count?count+(count===1?' machine needs attention':' machines need attention'):factory.machines.length?'No urgent bottlenecks':'Build a machine to start tracking bottlenecks')+'</p>'+faults;
+  const risks=(factory.structuralRisks||[]).slice(0,5),roofStats=risks.length?'<details class="operation faultGroup" data-fault="Roof stress" open><summary>Roof stress · '+risks.length+' nearby points</summary>'+risks.map(r=>'<button type="button" data-roof-focus="'+r.x+','+r.y+'">Roof '+r.x+', '+r.y+' · '+r.stress+'/255 stress</button>').join('')+'</details>':'';
+  const supportCount=factory.machines.filter(m=>m.kind==='support').length;
+  const markup=production+pipeStats+(supportCount?'<p class="metricsLine">Mine supports: '+supportCount+' installed</p>':'')+'<p class="metricsLine">'+(count?count+(count===1?' machine needs attention':' machines need attention'):risks.length?'Roof hazards detected':factory.machines.length?'No urgent bottlenecks':'Build a machine to start tracking bottlenecks')+'</p>'+roofStats+faults;
   if(markup===lastOverviewMarkup)return;
   const sections=new Map(Array.from(root.querySelectorAll('[data-fault]'),el=>[el.dataset.fault,el.open]));
   const focus=document.activeElement?.dataset.machineFocus;
@@ -39,6 +41,7 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
   for(const section of root.querySelectorAll('[data-fault]')){
    if(sections.has(section.dataset.fault))section.open=sections.get(section.dataset.fault);
   }
+  for(const button of root.querySelectorAll('[data-roof-focus]'))button.onclick=()=>{const [x,y]=button.dataset.roofFocus.split(',').map(Number);focusTerrain?.(x,y)};
   for(const button of root.querySelectorAll('[data-machine-focus]')){
    button.onclick=()=>{
     const [x,y]=button.dataset.machineFocus.split(',').map(Number);
@@ -61,6 +64,7 @@ export function createOperations(factory,{notice,save,status,focusMachine}){
   const parts=['Health '+(m.integrity??100)+'%',info.demand?info.demand+' power required':'No power required'];
   if(m.capacity)parts.push('Buffer '+info.used+'/'+m.capacity+(inventory?' ('+inventory+')':''));
   if(info.pipeCapacity)parts.push('Water '+info.pipeWater+'/'+info.pipeCapacity+' · Pressure '+info.pipePressure+'/100');
+  if(info.supportRating!==undefined)parts.push('Load '+info.supportLoad+' / '+info.supportRating+' rating · Roof '+(info.supportRoof===null?'missing':info.supportRoof)+' · Foundation '+(info.supportFloor===null?'missing':info.supportFloor));
   if(info.route)parts.push(info.route.label+' '+info.route.x+', '+info.route.y);
   if(info.lastAction!==info.condition&&info.lastAction!=='Ready')parts.push('Last cycle: '+info.lastAction);
   if(label.textContent!==info.condition)label.textContent=info.condition;

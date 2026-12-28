@@ -61,7 +61,7 @@ export function createIndustrialSprites(scene,factory){
    const moving=active&&(!custom||isMachineAnimating(m,power));
    const frame=moving?Math.floor(time/(fast?360:145)+i)%4+(custom?1:0):0;
    const angle=m.kind==='belt'||m.kind==='pump'||m.kind==='pipeoutlet'?(m.dir&3)*90:0;
-   sp.setFrame((custom?m.kind:typeOf(m.kind))+'-'+frame).setPosition(m.x*4,m.y*4).setAngle(angle).setScale(m.kind==='pipe'?.5:m.kind==='pipeoutlet'?.7:1).setAlpha(active?.96:.55).setVisible(true);
+   sp.setFrame((custom?m.kind:typeOf(m.kind))+'-'+frame).setPosition(m.x*4,m.y*4).setAngle(angle).setScale(m.kind==='support'?.45:m.kind==='pipe'?.5:m.kind==='pipeoutlet'?.7:1).setAlpha(active?.96:.55).setVisible(true);
    if(m.integrity!=null&&m.integrity<35)sp.setTint(0xff9b86);else if(m.pipePressure>=60)sp.setTint(0xffc275);else sp.clearTint();
   }
   for(const [id,sp] of sprites)if(!alive.has(id)){sp.destroy();sprites.delete(id)}

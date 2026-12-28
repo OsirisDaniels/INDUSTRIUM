@@ -1,5 +1,5 @@
 // Alpha 0.20: local deterministic factory intelligence. No network or external AI.
-import {DEMAND} from '../js/factory.js?v=0410';
+import {DEMAND} from '../js/factory.js?v=0420';
 const title=s=>s.charAt(0).toUpperCase()+s.slice(1);
 export function createCore(factory,dynamics,living,intelligence){
  let lastCycle=-1,cached=[],samples=[];
@@ -18,6 +18,7 @@ export function createCore(factory,dynamics,living,intelligence){
   if(p.production>p.use*2&&p.use>0)add(1,'Unused power capacity','Your generators produce considerably more energy than your factory uses.','Expand production before investing in more generators.');
   for(const m of machines){
    const name=title(m.kind)+' ('+m.x+', '+m.y+')',action=m.lastAction||'';
+   if(m.kind==='support'&&factory.structuralActive!==false){const info=factory.diagnose(m);if(info.condition!=='Bearing load')add(3,name+' '+info.condition.toLowerCase(),'Load '+(info.supportLoad??0)+' / '+(info.supportRating??0)+' rating.','Restore solid anchors, add nearby support or repair the prop.',m)}
    if(m.pipeBurst)add(3,name+' burst','Stored water can leak into the terrain.','Clear the outlet, then inspect and repair the pipe.',m);
    else if(m.pipePressure>=60)add(3,name+' high pressure','Backpressure '+m.pipePressure+'/100.','Open a blocked outlet or pause the supply pump to depressurize.',m);
    if(m.safetyHold)add(3,name+' safety shutdown','High temperatures have stopped this machine to prevent further damage.','Inspect cooling and nearby heat sources.',m);
@@ -25,6 +26,7 @@ export function createCore(factory,dynamics,living,intelligence){
    else if((m.wear||0)>=65)add(2,name+' maintenance due','Wear '+Math.round(m.wear)+'%. Servicing can restore reliability.','Inspect and service the machine.',m);
    if(/needs|blocked|waiting|searching|insufficient/i.test(action)&&DEMAND[m.kind]!==0)add(1,name+' production bottleneck',action+'.','Check nearby raw materials, power and output routes.',m);
   }
+  for(const r of (factory.structuralRisks||[]).slice(0,4))issues.push({priority:3,label:'Cave-in risk ('+r.x+', '+r.y+')',detail:'Roof stress '+r.stress+'/255 · Unsupported span '+r.span+' cells.',action:'Build a mine support underneath or leave firm side pillars.',location:{x:r.x,y:r.y},terrain:true});
   if(dynamics.pollutionPeak>170)add(2,'Regional pollution rising','Industrial emissions have reached '+dynamics.pollutionPeak+'.','Reduce dirty machinery and add stabilisers.');
   if(dynamics.heatPeak>190)add(2,'Thermal warning','Peak environmental heat is '+dynamics.heatPeak+'.','Install cooling and avoid concentrating hot machines.');
   const storms=living.summary().filter(r=>r.weather!=='Clear');
@@ -34,7 +36,7 @@ export function createCore(factory,dynamics,living,intelligence){
  }
  function snapshot(){const p=factory.power(),all=factory.machines,working=all.filter(m=>!m.autoHold&&!m.safetyHold&&!/needs|blocked|insufficient|shutdown|waiting/i.test(m.lastAction||'')).length;
  const groups=[{name:'Power & utilities',count:0},{name:'Extraction',count:0},{name:'Processing',count:0},{name:'Logistics',count:0},{name:'Support',count:0}];
- for(const m of all){const i=powerKinds.has(m.kind)?0:mineKinds.has(m.kind)?1:routes.has(m.kind)?3:['surveyor','stabilizer','cooler'].includes(m.kind)?4:2;groups[i].count++}
+ for(const m of all){const i=powerKinds.has(m.kind)?0:mineKinds.has(m.kind)?1:routes.has(m.kind)?3:['surveyor','stabilizer','cooler','support'].includes(m.kind)?4:2;groups[i].count++}
  const efficiency=all.length?Math.round(working/all.length*100):0;
  const powerHeadroom=Math.max(0,p.production-p.use);
  const forecast={ore:estimate('mined'),metal:estimate('refined'),transport:estimate('automated')};

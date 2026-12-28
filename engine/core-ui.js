@@ -1,5 +1,5 @@
 // Alpha 0.23: INDUSTRIUM CORE command centre and resource-aware automation policies.
-export function createCoreUI({core,living,intelligence,autonomy,factory,notice,save,sound,focusMachine}){
+export function createCoreUI({core,living,intelligence,autonomy,factory,notice,save,sound,focusMachine,focusTerrain}){
  const $=id=>document.getElementById(id),body=$('coreBody'),main=$('operationsBody'),loan=$('borrow');
  let open=false,selected=null;
  const escape=s=>String(s??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -9,7 +9,7 @@ export function createCoreUI({core,living,intelligence,autonomy,factory,notice,s
   const target=p?'<div class="productionPlan"><span class="eyebrow">PRODUCTION TARGET</span><strong>'+e(p.quantity+' '+p.label)+'</strong><div class="planProgress"><i style="width:'+Math.min(100,Math.floor(p.available/p.quantity*100))+'%"></i></div><small>'+Math.min(p.quantity,p.available)+' reserved · '+p.cyclesLeft+' cycles left · '+(p.auto?'Auto-delivery':'Manual delivery')+'</small><p>'+e(p.advice)+'</p><button id="coreMarket">Manage production</button></div>':'<div class="productionPlan"><strong>No production target</strong><p>Choose a contract to reserve resources, get targeted advice and optionally automate deliveries.</p><button id="coreMarket">Choose target</button></div>';
   const m=s.market,leading=[...m.quotes].sort((a,b)=>b.multiplier-a.multiplier)[0],headline=m.news[0];
   const marketCard='<div class="economyHero"><span class="eyebrow">MARKET INTELLIGENCE</span><strong>'+e(headline?.title||'Markets open')+'</strong><p>Highest relative spot price: '+e(leading.title)+' $'+leading.price.toFixed(2)+' ('+Math.round(leading.multiplier*100)+'% of base). Compare spot prices with supply offers.</p><button id="coreEconomy">Open economy</button></div>';
-  const cards=s.issues.length?s.issues.map(i=>'<article class="coreAlert priority'+i.priority+'"><strong>'+e(i.label)+'</strong><p>'+e(i.detail)+'</p><small>'+e(i.action)+'</small>'+(i.location?'<button type="button" data-core-focus="'+e(i.location.x)+','+e(i.location.y)+'">Inspect machine</button>':'')+'</article>' ).join(''):'<p class="coreGood">No significant factory issues detected.</p>';
+  const cards=s.issues.length?s.issues.map(i=>'<article class="coreAlert priority'+i.priority+'"><strong>'+e(i.label)+'</strong><p>'+e(i.detail)+'</p><small>'+e(i.action)+'</small>'+(i.location?'<button type="button" data-core-focus="'+e(i.location.x)+','+e(i.location.y)+'" data-core-terrain="'+(i.terrain?'1':'0')+'">'+(i.terrain?'Show roof':'Inspect machine')+'</button>':'')+'</article>' ).join(''):'<p class="coreGood">No significant factory issues detected.</p>';
   const regions=s.weather.map(r=>'<div class="coreRegion"><strong>'+e(r.region)+'</strong><span>'+e(r.weather)+(r.front?' · FRONT':'')+'</span><small>'+r.industry+' machines · Humidity '+Math.round(r.humidity||0)+'% · Impact '+r.damage+'/100</small></div>').join('');
   const logs=s.alerts.map(a=>'<li>'+e(a.message)+'</li>').join('');
   const history=s.history.map(a=>'<li>Cycle '+a.cycle+' · '+e(a.message)+'</li>').join('');
@@ -38,7 +38,7 @@ export function createCoreUI({core,living,intelligence,autonomy,factory,notice,s
   $('coreMachine').onchange=e=>{selected=e.target.value===''?null:Number(e.target.value);diagnostic()};
   $('coreService').onclick=()=>{const m=selected===null?null:factory.machines[selected];notice(intelligence.service(m));sound?.play('repair');core.refresh();save();render()};
   $('coreRepair').onclick=()=>{const m=selected===null?null:factory.machines[selected];notice(m?factory.repair(m):'Choose a machine');sound?.play('repair');core.refresh();save();render()};
-  for(const button of body.querySelectorAll('[data-core-focus]'))button.onclick=()=>{const [x,y]=button.dataset.coreFocus.split(',').map(Number);const m=factory.machines.find(m=>m.x===x&&m.y===y);if(m)focusMachine(m);else notice('Machine no longer present')};
+  for(const button of body.querySelectorAll('[data-core-focus]'))button.onclick=()=>{const [x,y]=button.dataset.coreFocus.split(',').map(Number);if(button.dataset.coreTerrain==='1'){focusTerrain?.(x,y);return}const m=factory.machines.find(m=>m.x===x&&m.y===y);if(m)focusMachine(m);else notice('Machine no longer present')};
   diagnostic();if(scroll)scroll.scrollTop=scrollTop;
  }
  function diagnostic(){const d=$('coreDiagnostic'),m=selected===null?null:factory.machines[selected];if(!d)return;const s=intelligence.diagnostics(m);d.textContent=s?'Health '+s.health+'% · Wear '+s.wear+'% · Heat '+s.heat+' · '+s.power+' · '+s.safety+(m.autoHold?' · AUTO STANDBY':'')+' · '+s.action:'Choose a machine to inspect its actual condition.'}

@@ -4,6 +4,7 @@ const direct=(_label,fn)=>fn();
 export function createSimulationCycle({dynamics,hybrid,structures,factory,autonomy,living,intelligence,core,hooks={}}){
  let ops=0;
  function finish(measure=direct){
+  const structuralBefore=structures.revision;
   measure('Environmental physics',()=>dynamics.step());
   if((ops&1)===0)measure('Hybrid physics',()=>hybrid.step());
   if(ops%3===0)measure('Structural physics',()=>structures.step());
@@ -19,6 +20,7 @@ export function createSimulationCycle({dynamics,hybrid,structures,factory,autono
     if(factory.pendingEvents.length){const msg=factory.pendingEvents.shift();hooks.event?.(msg)}
    });
   }
+  if(structures.revision!==structuralBefore)hooks.structureEvent?.();
  }
  return {finish,get count(){return ops}};
 }
