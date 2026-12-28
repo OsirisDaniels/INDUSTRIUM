@@ -27,7 +27,7 @@ export function createPlayer(world){
   if(health<=0){health=100;stamina=100;respawns++;spawn(35)}
   return jumped;
  }
- function draw(g,time=0){if(!g)return;g.clear();const px=x*4,py=y*4,walk=moving&&grounded?Math.sin(time*.017)*2:0;
+ function draw(g,time=0,visual=null){if(!g)return;g.clear();const px=(visual?.x??x)*4,py=(visual?.y??y)*4,walk=moving&&grounded?Math.sin(time*.017)*2:0;
   g.fillStyle(0x000a12,.35);g.fillEllipse(px,py+2,18,5);
   g.fillStyle(0x183340,1);g.fillRoundedRect(px-7,py-18,14,13,3);
   g.fillStyle(style==='surveyor'?0x6eaff5:style==='mechanic'?0xf0bd72:0x7cdfb7,1);g.fillRoundedRect(px-6,py-17,12,11,2);

@@ -1,3 +1,4 @@
+import {cameraView} from './motion.js?v=0480';
 // INDUSTRIUM Alpha 0.24: hybrid rendering and reactive microphysics.
 // This module adds deterministic, bounded environmental interactions without changing
 // the world's material IDs, grid dimensions, factory serialization, or save format.
@@ -54,7 +55,7 @@ export function createHybrid(world,factory,dynamics){
   if(!g)return;g.clear();if(!enabled)return;
   const fast=quality==='Fast'||quality==='Ultra'||quality==='fast'||quality==='ultra'||detail==='low';
   const t=time*.001;
-  const view=camera?{left:camera.scrollX-40,top:camera.scrollY-40,right:camera.scrollX+camera.width/camera.zoom+40,bottom:camera.scrollY+camera.height/camera.zoom+40}:null;
+  const view=camera?cameraView(camera,1,40):null;
   const visible=(x,y,pad=0)=>!view||(x+pad>=view.left&&x-pad<=view.right&&y+pad>=view.top&&y-pad<=view.bottom);
   // Distinct light zones: ambient shafts, machine light, reflections and heat shimmer.
   const shafts=fast?3:7;

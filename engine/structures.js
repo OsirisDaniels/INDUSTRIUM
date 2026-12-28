@@ -1,3 +1,4 @@
+import {cameraView} from './motion.js?v=0480';
 // Alpha 0.42: bounded roof stress, load-bearing mine supports and fluid containment.
 // No new terrain IDs; structural state is saved sparsely and older saves remain compatible.
 import {W,H,T} from '../js/world.js?v=0242';
@@ -69,8 +70,8 @@ export function createStructures(world,factory){
  function stats(){return{enabled,collapses,pressureReleases,damageEvents,supportFailures,watched:hot.size,risks:factory.structuralRisks||[],events:recent.slice(0,5)}}
  function draw(graphics,camera,detail='auto'){
   if(!graphics)return;graphics.clear();if(!enabled||!camera)return;
-  const x0=cap(Math.floor(camera.scrollX/4)-3,0,W-1),y0=cap(Math.floor(camera.scrollY/4)-3,0,H-1);
-  const x1=cap(x0+Math.ceil(camera.width/camera.zoom/4)+6,0,W-1),y1=cap(y0+Math.ceil(camera.height/camera.zoom/4)+6,0,H-1);
+  const view=cameraView(camera,4,3),x0=cap(Math.floor(view.left),0,W-1),y0=cap(Math.floor(view.top),0,H-1);
+  const x1=cap(Math.ceil(view.right),0,W-1),y1=cap(Math.ceil(view.bottom),0,H-1);
   let drawn=0;
   for(const [p,r] of hot){const x=p%W,y=p/W|0;if(stress[p]<60||x<x0||x>x1||y<y0||y>y1||drawn>=100)continue;graphics.fillStyle(stress[p]>=WARNING?0xff795c:0xffca72,.65);graphics.fillRect(x*4,y*4+2,4,2);drawn++}
   const stride=detail==='low'?5:3;

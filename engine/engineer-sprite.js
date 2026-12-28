@@ -43,12 +43,14 @@ export function createEngineerSprite(scene,player){
   for(let s=0;s<styles.length;s++)for(let a=0;a<POSES.length;a++)for(let f=0;f<FRAMES;f++)tex.add(styles[s]+'-'+POSES[a]+'-'+f,0,f*32,(s*POSES.length+a)*40,32,40);
  }
  const sprite=scene.add.image(0,0,key,'engineer-idle-0').setDepth(8);
- let previousHealth=player.health,previousY=player.y,hurtUntil=0;
- function update(time,quality='Balanced'){
+ let previousHealth=player.health,previousY=player.y,hurtUntil=0,lastFrame=null,lastX=null,lastY=null,lastFlip=null;
+ function update(time,quality='Balanced',visual=player){
   if(player.health<previousHealth)hurtUntil=time+400;else if(time<hurtUntil-400)hurtUntil=0;
   previousHealth=player.health;
   const {state,frame,style}=engineerPose(player,time,previousY,hurtUntil,quality);previousY=player.y;
-  sprite.setFrame(style+'-'+state+'-'+frame).setPosition(player.x*4,player.y*4-17).setFlipX(player.face<0);
+  const key=style+'-'+state+'-'+frame,x=visual.x*4,y=visual.y*4-17,flip=player.face<0;
+  if(key!==lastFrame){sprite.setFrame(key);lastFrame=key}if(x!==lastX||y!==lastY){sprite.setPosition(x,y);lastX=x;lastY=y}if(flip!==lastFlip){sprite.setFlipX(flip);lastFlip=flip}
  }
- return{update,destroy:()=>sprite.destroy()};
+ function reset(time=0,quality='Balanced',visual=player){previousHealth=player.health;previousY=player.y;hurtUntil=0;lastFrame=lastX=lastY=lastFlip=null;update(time,quality,visual)}
+ return{update,reset,destroy:()=>sprite.destroy()};
 }

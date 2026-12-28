@@ -1,3 +1,4 @@
+import {cameraView} from './motion.js?v=0480';
 import {isSupport,supportGeometry} from '../js/supports.js?v=0420';
 import {isPipe,pipeTopology,pipeInlet,pipeOutlet} from '../js/pipes.js?v=0410';
 // INDUSTRIUM Alpha 0.15: deterministic hybrid pixel-terrain and vector-machine art.
@@ -122,15 +123,17 @@ export function drawMachines(g,factory,time=0,view=null,quality='Balanced'){
 }
 export function drawPipeLinks(g,factory,camera){
  if(!g)return;g.clear();const {nodes,neighbors}=pipeTopology(factory.machines);if(!nodes.length)return;
- const visible=n=>!camera||(n.x>=camera.scrollX/4-12&&n.x<=camera.scrollX/4+camera.width/camera.zoom/4+12&&n.y>=camera.scrollY/4-12&&n.y<=camera.scrollY/4+camera.height/camera.zoom/4+12);
+ const view=camera?cameraView(camera,4,12):null;
+ const visible=n=>!view||(n.x>=view.left&&n.x<=view.right&&n.y>=view.top&&n.y<=view.bottom);
  const line=(a,b)=>{if(!visible(a)&&!visible(b))return;const col=a.pipeBurst||b.pipeBurst?0xff766e:Math.max(a.pipePressure||0,b.pipePressure||0)>=60?0xffc275:a.pipeWater||b.pipeWater?0x63dafa:0x7596a9;g.lineStyle(6,0x102531,.95);g.lineBetween(a.x*4,a.y*4,b.x*4,b.y*4);g.lineStyle(3,col,.95);g.lineBetween(a.x*4,a.y*4,b.x*4,b.y*4)};
  for(const a of nodes){for(const b of neighbors.get(a))if(a.y<b.y||a.y===b.y&&a.x<b.x)line(a,b);if(a.kind==='pipeoutlet')line(a,pipeOutlet(a))}
  for(const p of factory.machines)if(p.kind==='pump'){const a=pipeInlet(p,nodes);if(a)line(p,a)}
 }
 export function drawSupportLinks(g,factory,camera){
- if(!g)return;
- for(const m of factory.machines){if(!isSupport(m))continue;const r=factory.supportReports?.get(m)||supportGeometry(factory.world,m),x=m.x*4,y=m.y*4;
-  if(camera&&(m.x<camera.scrollX/4-8||m.x>camera.scrollX/4+camera.width/camera.zoom/4+8||m.y<camera.scrollY/4-9||m.y>camera.scrollY/4+camera.height/camera.zoom/4+9))continue;
+ if(!g)return;const view=camera?cameraView(camera,4,9):null;
+ for(const m of factory.machines){if(!isSupport(m))continue;
+  if(view&&(m.x<view.left||m.x>view.right||m.y<view.top||m.y>view.bottom))continue;
+  const r=factory.supportReports?.get(m)||supportGeometry(factory.world,m),x=m.x*4,y=m.y*4;
   const top=(r.roof??m.y-3)*4,bottom=(r.floor??m.y+3)*4;
   const color=factory.structuralActive===false?0x6a7f88:(m.integrity??100)<=15||!r.anchored?0xff796e:r.condition==='Support overloaded'?0xffc275:0xaac7b2;
   g.lineStyle(6,0x192a2e,.95);g.lineBetween(x,top,x,bottom);g.lineStyle(3,color,1);g.lineBetween(x,top,x,bottom);

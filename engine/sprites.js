@@ -1,5 +1,6 @@
 // Alpha 0.27: procedural Phaser sprite-atlas for industrial machinery.
 // The hand-drawn machine frames share the existing runtime texture atlas.
+import {cameraView} from './motion.js?v=0480';
 import {machineArt,isMachineAnimating} from "./machine-art.js?v=0430";
 import {ROTATABLE_MACHINES} from '../js/factory.js?v=0420';
 const customKinds=Object.keys(machineArt);
@@ -50,8 +51,7 @@ export function createIndustrialSprites(scene,factory){
  const typeOf=k=>thermal.has(k)?'thermal':mining.has(k)?'mining':transport.has(k)?'transport':energy.has(k)?'energy':'general';
  function draw(time,camera,quality='Balanced'){
   const fast=quality==='Fast'||quality==='Ultra',alive=new Set(),list=factory.machines||[];
-  const left=camera?camera.scrollX/4-12:0,right=camera?(camera.scrollX+camera.width/camera.zoom)/4+12:240;
-  const top=camera?camera.scrollY/4-12:0,bottom=camera?(camera.scrollY+camera.height/camera.zoom)/4+12:160;
+  const {left,right,top,bottom}=camera?cameraView(camera,4,12):{left:0,right:240,top:0,bottom:160};
   const power=factory.power();
   for(let i=0;i<list.length;i++){
    const m=list[i];if(m.x<left||m.x>right||m.y<top||m.y>bottom)continue;
