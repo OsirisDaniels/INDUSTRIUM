@@ -2,8 +2,9 @@
 import {W,H,REGIONS,COLORS} from '../js/world.js?v=080-frontiers-final';
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const OLD='industrium-save-v3',SLOT='industrium-slot-',ENGINE_SLOT='industrium-engine-slot-';
-const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
-export function createMigration({world,factory,dynamics,living,intelligence,autonomy,player,core,structures,save,refresh,notice,travel}){
+
+export function createMigration({storage={getItem:k=>localStorage.getItem(k),setItem:(k,v)=>localStorage.setItem(k,v)},world,factory,dynamics,living,intelligence,autonomy,player,core,structures,save,refresh,notice,travel}){
+ const read=k=>{try{return JSON.parse(storage.getItem(k))}catch{return null}};
  const panel=$('migrationBody');let tab='import';
  const snapshot=()=>({version:7,grid:Array.from(world.grid),seed:world.seed,factory:factory.serialize(),environment:dynamics.snapshot(),living:living.snapshot(),intelligence:intelligence.snapshot(),autonomy:autonomy.snapshot(),player:player.snapshot(),structures:structures.snapshot(),savedAt:Date.now()});
  const valid=s=>s&&Array.isArray(s.grid)&&[W*H,160*120].includes(s.grid.length)&&s.factory&&typeof s.factory==='object';
@@ -28,7 +29,7 @@ export function createMigration({world,factory,dynamics,living,intelligence,auto
   panel.querySelectorAll('[data-migrate]').forEach(b=>b.onclick=()=>{
    const [action,key]=b.dataset.migrate.split(':');
    if(action==='travel'){travel(Number(key));notice('Travelled to '+REGIONS[Number(key)].title);return}
-   if(action==='save'){try{localStorage.setItem(key,JSON.stringify(snapshot()));notice('Saved '+b.closest('.operation').querySelector('strong').textContent)}catch(e){notice('Save failed: '+e.message)}render();return}
+   if(action==='save'){try{storage.setItem(key,JSON.stringify(snapshot()));notice('Saved '+b.closest('.operation').querySelector('strong').textContent)}catch(e){notice('Save failed: '+e.message)}render();return}
    const source=read(key);if(!valid(source)){notice('No compatible save in this slot');return}
    if(!confirm((action==='import'?'Import original factory':'Load Phaser slot')+'? Current unsaved Phaser progress will be replaced.'))return;
    if(restore(source))notice(action==='import'?'Original factory copied successfully into Phaser':'Phaser slot loaded');else notice('Could not restore that save');

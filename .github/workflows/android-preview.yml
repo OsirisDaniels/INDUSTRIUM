@@ -26,6 +26,7 @@ jobs:
           node tests/alpha044.test.mjs
           node tests/alpha045.test.mjs
           node tests/alpha046.test.mjs
+          node tests/alpha047.test.mjs
       - name: Render authored sprite gallery in Chromium
         shell: bash
         run: |
@@ -63,6 +64,16 @@ jobs:
         with:
           name: matched-engine-benchmark
           path: ${{ runner.temp }}/matched-benchmark-*
+      - name: Exercise isolated actual game render lab
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/render-lab-browser.cjs
+      - name: Preserve live render report and screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-render-comparison
+          path: ${{ runner.temp }}/live-render-*
       - name: Prepare Android SDK
         shell: bash
         run: |
