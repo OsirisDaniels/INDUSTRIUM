@@ -16,7 +16,7 @@ export function createGameShell({world,factory,operations,migration,notice,onTra
   $('menuCredits').textContent=summary?'$'+summary.credits.toLocaleString('en-NZ'):'—';$('menuMachines').textContent=summary?summary.machines+' machines':'—';$('menuSeed').textContent=summary&&summary.seed!==null?'Seed '+summary.seed:'—';$('menuProgress').textContent=summary?summary.contracts+' contracts claimed':'—';$('menuMode').textContent=summary?summary.mode:'Not started';$('menuSavedAt').textContent=summary?summary.date:'No autosave'
  }
  function setMenu(open){
-  if(open){const wasPlaying=!menuVisible()&&!menuPanel&&$('newWorldDialog').hidden;if(wasPlaying&&canPlay())onSave(true);menuPanel=false;closeSheetRaw();menu.hidden=false;onPause(true);updateMenu();syncMenuPanel();requestAnimationFrame(()=>{if(menuVisible())($('menuResume').disabled?menu.querySelector('[data-menu-action=new]'):$('menuResume'))?.focus({preventScroll:true})});return}
+  if(open){menuPanel=false;closeSheetRaw();menu.hidden=false;onPause(true);updateMenu();syncMenuPanel();requestAnimationFrame(()=>{if(menuVisible())($('menuResume').disabled?menu.querySelector('[data-menu-action=new]'):$('menuResume'))?.focus({preventScroll:true})});return}
   if(!canPlay())return;menu.hidden=true;menuPanel=false;syncMenuPanel();onPause(false)
  }
  function resumeAfterLoad(){closeSheetRaw();setMenu(false);updateMenu()}

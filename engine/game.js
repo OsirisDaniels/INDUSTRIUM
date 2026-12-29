@@ -512,7 +512,7 @@ function startPhaser(){
  catch(e){$('loading').textContent='Phaser startup failed';$('error').textContent=e.message;postLab('error',{message:e.message})}
 }
 document.addEventListener('pointerdown',e=>{if(e.target.closest('button')){sound.unlock();sound.play('click')}},{passive:true});
-let factoryStarted=!!labConfig;
+let factoryStarted=!!labConfig,sessionPlayed=false;
 makeTools();if(labConfig){populateRenderFixture(world,factory,labConfig.load);player.spawn();player.follow=false;$('labBanner').hidden=false;$('labBanner').textContent='Disposable render lab · warming up'}else if(!loadEngine()){world.generate();player.spawn()}refreshButtons();
 function focusMachine(m,readOnly=false){
  mode='inspect';player.follow=false;refreshButtons();
@@ -530,10 +530,10 @@ function focusTerrain(x,y,label='Roof risk',readOnly=false){mode='pan';player.fo
 operations=createOperations(factory,{notice,save:()=>saveEngine(true),status,focusMachine,focusTerrain,refreshNetworks:()=>{core.refresh();renderMachines(worldTime);coreUI?.render()}});
 coreUI=createCoreUI({core,living,intelligence,autonomy,factory,notice,save:()=>saveEngine(true),sound,focusMachine,focusTerrain});
 migration=createMigration({storage,canSave:()=>factoryStarted,onRestore:()=>{factoryStarted=true},onLoaded:()=>shell?.resumeAfterLoad(),world,factory,dynamics,living,intelligence,autonomy,player,core,structures,save:()=>saveEngine(true),refresh:()=>{resetTerrainProfile();resetPresentation();operations?.resetOverview();renderTerrain();renderMachines();status();operations?.render();shell?.refreshCatalog();shell?.updateMenu();coreUI?.render()},notice,travel:i=>{if(shell?.menuBlocking()){notice('Continue your factory to travel');return}travel(i*60+30,90)}});
-shell=createGameShell({world,factory,dynamics,operations,migration,notice,getSave:()=>readMenuSave(storage,KEY,{legacy:true}),canPlay:()=>factoryStarted,isPaused:()=>paused,onTravel:travel,onNewWorld:newWorld,onPause:p=>{paused=!!p;acc=0;renderEngineer(worldTime,0,true);if(paused)invalidateTerrain();else cancelBenchmark();refreshButtons()},onSave:saveEngine,onBrush:n=>{brush=n},onCreativeChange:creative=>{if(!creative){material=-1;if(mode==='paint')notice('Career Mode: excavation only')}refreshButtons()}});
+shell=createGameShell({world,factory,dynamics,operations,migration,notice,getSave:()=>readMenuSave(storage,KEY,{legacy:true}),canPlay:()=>factoryStarted,isPaused:()=>paused,onTravel:travel,onNewWorld:newWorld,onPause:p=>{paused=!!p;if(!paused&&factoryStarted)sessionPlayed=true;acc=0;renderEngineer(worldTime,0,true);if(paused)invalidateTerrain();else cancelBenchmark();refreshButtons()},onSave:saveEngine,onBrush:n=>{brush=n},onCreativeChange:creative=>{if(!creative){material=-1;if(mode==='paint')notice('Career Mode: excavation only')}refreshButtons()}});
 const pressureDebug=createPressureDebug({factory,structures,hybrid,root:$('pressureDebug'),focus:m=>{if(m?.kind){shell.openSheet('industry',true);focusMachine(m,true)}else if(m)focusTerrain(m.x,m.y,'Sampled terrain condition',true)}});
 $('pressureDiagnostics').addEventListener('toggle',()=>{if($('pressureDiagnostics').open)pressureDebug.render()});
 $('coreOpen').onclick=()=>{shell.openSheet('industry',true);coreUI.show()};
 if(labConfig){shell.setMenu(false);paused=true;refreshButtons();for(const el of document.querySelectorAll('button,input,select,textarea,a'))el.tabIndex=-1}else shell.setMenu(true);startPhaser();
-window.addEventListener('pagehide',()=>{cancelBenchmark();invalidateTerrain();stopProfile('Stopped when app was hidden');if(scene&&!shell?.menuBlocking())saveEngine(true)});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&scene&&!shell?.menuBlocking())saveEngine(true)});
+window.addEventListener('pagehide',()=>{cancelBenchmark();invalidateTerrain();stopProfile('Stopped when app was hidden');if(scene&&sessionPlayed)saveEngine(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&scene&&sessionPlayed)saveEngine(true)});
