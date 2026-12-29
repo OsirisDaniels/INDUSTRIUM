@@ -25,6 +25,12 @@ jobs:
           ref: c769189972cb4e4fdbb2ee4a365fc443b7e526cf
           path: terrain-baseline
           persist-credentials: false
+      - name: Check out exact previous paint baseline
+        uses: actions/checkout@v4
+        with:
+          ref: b6d11211d3fab29223dff1b42f7a0d7d8412f2f4
+          path: paint-baseline
+          persist-credentials: false
       - name: Verify business logic
         run: |
           node tests/alpha036.test.mjs
@@ -49,6 +55,7 @@ jobs:
           node tests/alpha055.test.mjs
           FACTORY_BASELINE="$PWD/factory-baseline" node tests/alpha056.test.mjs
           TERRAIN_BASELINE="$PWD/terrain-baseline" node tests/alpha057.test.mjs
+          PAINT_BASELINE="$PWD/paint-baseline" node tests/alpha058.test.mjs
       - name: Render authored sprite gallery in Chromium
         shell: bash
         run: |
@@ -116,11 +123,11 @@ jobs:
         with:
           name: stress-render-game
           path: ${{ runner.temp }}/stress-render-*
-      - name: Compare exact prior and current terrain performance under constrained software Chromium
+      - name: Compare exact prior and current terrain painting under constrained software Chromium
         shell: bash
         run: |
           set -euo pipefail
-          RENDER_BASELINE="$PWD/terrain-baseline" PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/factory-render-comparison.cjs
+          RENDER_BASELINE="$PWD/paint-baseline" PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/factory-render-comparison.cjs
       - name: Preserve cross-build render comparison
         uses: actions/upload-artifact@v4
         with:

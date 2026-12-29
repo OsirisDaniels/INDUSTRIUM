@@ -6,10 +6,9 @@ import {W,H,T,COLORS,REGIONS} from '../js/world.js?v=080-frontiers-final';
 import {COLORS as MACHINE_COLOURS,DEMAND,ROTATABLE_MACHINES} from '../js/factory.js?v=0510';
 const hash=(x,y,seed=0)=>{let n=Math.imul(x+seed,374761393)+Math.imul(y+seed*3,668265263);n=Math.imul(n^(n>>>13),1274126177);return(n^(n>>>16))>>>0};
 const clamp=v=>Math.max(0,Math.min(255,v|0));
-const water=new Set([T.WATER,T.OIL,T.LAVA,T.ACID]);
-const gas=new Set([T.STEAM,T.VAPOUR,T.FIRE]);
-const minerals=new Set([T.ORE,T.GOLD,T.CRYSTAL,T.METAL,T.FUEL,T.ARTIFACT]);
-const rocky=new Set([T.STONE,T.BASALT,T.OBSIDIAN,T.SANDSOIL,T.GLASS]);
+const WATER=1,GAS=2,MINERALS=4,ROCKY=8;
+const materialFlags=new Uint8Array(256);
+for(const [mask,types] of [[WATER,[T.WATER,T.OIL,T.LAVA,T.ACID]],[GAS,[T.STEAM,T.VAPOUR,T.FIRE]],[MINERALS,[T.ORE,T.GOLD,T.CRYSTAL,T.METAL,T.FUEL,T.ARTIFACT]],[ROCKY,[T.STONE,T.BASALT,T.OBSIDIAN,T.SANDSOIL,T.GLASS]]])for(const t of types)materialFlags[t]|=mask;
 // Cache the painted terrain and update only tiles that actually changed.
 const pixelBuffers=new WeakMap();
 // The refraction mask must match the exact visually painted grid, not a newer simulation tick.
@@ -18,28 +17,43 @@ export function paintTerrain(texture,world,now=0,quality=true){
  if(!texture)return false;
  const ctx=texture.getContext(),g=world.grid,N=W*H;
  let state=pixelBuffers.get(texture);
- if(!state){state={pixels:ctx.createImageData(W,H),previous:new Uint8Array(N),marks:new Uint32Array(N),epoch:0,seed:null,quality:null};pixelBuffers.set(texture,state)}
+ if(!state){const previous=new Uint8Array(N);state={pixels:ctx.createImageData(W,H),previous,words:new Uint32Array(previous.buffer),marks:new Uint32Array(N),changed:new Uint16Array(N),epoch:0,seed:null,quality:null};pixelBuffers.set(texture,state)}
  const data=state.pixels.data,seed=world.seed|0,full=state.seed!==seed||state.quality!==quality;
  state.seed=seed;state.quality=quality;
  const paintCell=i=>{
-  const x=i%W,y=(i/W)|0,t=g[i],c=COLORS[t]||COLORS[0],j=i*4,h=hash(x,y,seed),grain=h%19-9;
-  let shade=grain*(quality?.68:.38),glow=0;
+  const x=i%W,y=(i/W)|0,t=g[i],j=i*4;
   if(t===T.AIR){const depth=y/H,sky=hash(x>>4,y>>4,seed)%9;
    data[j]=clamp(9+depth*4+sky*.2);data[j+1]=clamp(20+depth*8+sky*.45);data[j+2]=clamp(30+depth*13+sky*.6);data[j+3]=255;return}
-  if(rocky.has(t)){shade+=(x+y*3)%7===0?12:0;if(x>0&&g[i-1]!==t)shade-=15;if(y>0&&g[i-W]!==t)shade+=18}
-  if(minerals.has(t)){glow=h%13===0?38:0;if(y>0&&g[i-W]!==t)glow+=18}
-  if(water.has(t)){shade+=(h%11-5)*.9;if(y>0&&g[i-W]!==t){shade+=26;glow+=t===T.LAVA?26:8}}
-  if(gas.has(t))shade+=(h%19-9)*1.2;
+  const c=COLORS[t]||COLORS[0],h=hash(x,y,seed),grain=h%19-9,flags=materialFlags[t];
+  let shade=grain*(quality?.68:.38),glow=0;
+  if(flags&ROCKY){shade+=(x+y*3)%7===0?12:0;if(x>0&&g[i-1]!==t)shade-=15;if(y>0&&g[i-W]!==t)shade+=18}
+  if(flags&MINERALS){glow=h%13===0?38:0;if(y>0&&g[i-W]!==t)glow+=18}
+  if(flags&WATER){shade+=(h%11-5)*.9;if(y>0&&g[i-W]!==t){shade+=26;glow+=t===T.LAVA?26:8}}
+  if(flags&GAS)shade+=(h%19-9)*1.2;
   if(t===T.SAND||t===T.SNOW||t===T.SILT)shade+=h%7===0?13:0;
   data[j]=clamp(c[0]+shade+glow);data[j+1]=clamp(c[1]+shade*.85+glow*.6);data[j+2]=clamp(c[2]+shade*.7+glow*(t===T.CRYSTAL?1:.35));data[j+3]=255;
  };
  if(full){state.previous.set(g);for(let i=0;i<N;i++)paintCell(i)}
  else{
-  const changed=[];const epoch=++state.epoch,marks=state.marks,previous=state.previous;
-  const mark=i=>{if(i<0||i>=N||marks[i]===epoch)return;marks[i]=epoch;changed.push(i)};
-  for(let i=0;i<N;i++)if(previous[i]!==g[i]){previous[i]=g[i];mark(i);const x=i%W;if(x>0)mark(i-1);if(x<W-1)mark(i+1);if(i>=W)mark(i-W);if(i<N-W)mark(i+W)}
-  if(!changed.length){world.dirty=false;return false}
-  for(let i=0;i<changed.length;i++)paintCell(changed[i]);
+  const changed=state.changed,marks=state.marks,previous=state.previous;let count=0;
+  if(state.epoch===0xffffffff){marks.fill(0);state.epoch=0}
+  const epoch=++state.epoch;
+  const mark=i=>{if(marks[i]===epoch)return;marks[i]=epoch;changed[count++]=i};
+  const compare=i=>{if(previous[i]===g[i])return;previous[i]=g[i];mark(i);
+   // Pixel shading reads only its left/top neighbors: only a rock to
+   // the right or a shaded material below can change when this byte changes.
+   if(i%W<W-1&&(materialFlags[g[i+1]]&ROCKY))mark(i+1);
+   if(i<N-W&&(materialFlags[g[i+W]]&(ROCKY|MINERALS|WATER)))mark(i+W)
+  };
+  // Never borrow live terrain as the painted snapshot. Read exact words
+  // for a fast equality check, then inspect every byte of unequal words.
+  // Misaligned/replaced compatibility buffers keep the ordinary byte path.
+  if(g instanceof Uint8Array&&g.length===N&&g.byteOffset%4===0){
+   const words=new Uint32Array(g.buffer,g.byteOffset,N/4),previousWords=state.words;
+   for(let w=0;w<words.length;w++)if(words[w]!==previousWords[w]){const i=w*4;compare(i);compare(i+1);compare(i+2);compare(i+3)}
+  }else for(let i=0;i<N;i++)compare(i);
+  if(!count){world.dirty=false;return false}
+  for(let i=0;i<count;i++)paintCell(changed[i]);
  }
  ctx.putImageData(state.pixels,0,0);texture.refresh();world.dirty=false;return true;
 }
