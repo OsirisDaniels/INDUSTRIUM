@@ -1,6 +1,6 @@
 import {createGameMenu} from './menu.js?v=080-frontiers-final';
 import {CATALOG,unlocked,unlockHint} from './catalog.js?v=080-frontiers-final';
-import {World,W,H,COLORS,T,REGIONS} from './world.js?v=080-frontiers-final';
+import {World,W,H,COLORS,T,REGIONS} from './world.js?v=0570';
 import {Factory,PRICES,COLORS as MC,SUPPLY,DEMAND} from './factory.js?v=0560';
 import {save,load} from './save.js?v=080-frontiers-final';
 const RESTRICTED_MATERIALS=new Set([T.ORE,T.GOLD,T.WET_SAND,T.RESIDUE,T.BURNT_RESIDUE,T.OIL,T.CRYSTAL,T.FUEL]);

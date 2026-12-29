@@ -1,7 +1,7 @@
 // At most one speculative worker tick is in flight. Commit only at an explicitly granted main-thread scheduler boundary,
 // after proving no player/factory/terrain edit has changed the authoritative base.
-import {copySnapshot,reuseCount,transferList,matches,apply,validResult} from './terrain-state.js?v=0450';
-const makeWorker=()=>new Worker(new URL('./terrain-worker.js?v=0450',import.meta.url),{type:'module'});
+import {copySnapshot,reuseCount,transferList,matches,apply,validResult} from './terrain-state.js?v=0570';
+const makeWorker=()=>new Worker(new URL('./terrain-worker.js?v=0570',import.meta.url),{type:'module'});
 export function createTerrainSync({spawn=makeWorker,clock=()=>performance.now(),timeout=750,onReady=()=>{}}={}){
  let baseSlot={},packetSlot={},copyMs=0,validationMs=0,applyMs=0,roundTripMs=0,queueWaitMs=0,workerMs=0,reusedArrays=0,copiedArrays=0,dispatches=0,received=0;
  let enabled=false,worker=null,pending=null,serial=0,error='',commits=0,stale=0,fallbacks=0,cancelled=0,syncSteps=0;

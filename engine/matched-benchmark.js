@@ -1,5 +1,5 @@
 // Stage 5.3 preparation: bounded deterministic disposable diagnostic, not a phone certification.
-import {World,T} from '../js/world.js?v=0242';
+import {World,T} from '../js/world.js?v=0570';
 import {Factory} from '../js/factory.js?v=0560';
 import {Dynamics} from './dynamics.js?v=0120';
 import {LivingWorld} from './living.js?v=0231';
@@ -9,9 +9,9 @@ import {createCore} from './core.js?v=0420';
 import {createHybrid} from './hybrid.js?v=0280';
 import {createStructures} from './structures.js?v=0420';
 import {createSimulationCycle} from './simulation-cycle.js?v=0420';
-import {createTerrainSync} from './terrain-sync.js?v=0460';
+import {createTerrainSync} from './terrain-sync.js?v=0570';
 import {createFramePump} from './frame-pump.js?v=0460';
-import {snapshot,matches} from './terrain-state.js?v=0450';
+import {snapshot,matches} from './terrain-state.js?v=0570';
 export const BENCHMARK_TICKS=120;
 const KINDS=['generator','generator','drill','furnace','pump','belt','storage','generator','sifter','hopper','battery','cooler'];
 export function createBenchmarkFixture(load){

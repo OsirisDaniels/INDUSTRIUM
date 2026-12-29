@@ -1,5 +1,5 @@
 // Complete in-memory terrain state. This is a transient transport, not the save schema.
-import {World} from '../js/world.js?v=0242';
+import {World} from '../js/world.js?v=0570';
 const ARRAYS=['grid','age','blocks','activeChunks'];
 const FIELDS=['tick','seed','generated','chunked','chunkEpoch','chunkVisits','chunkSkips'];
 // Reuse private snapshots / returned transfer buffers; never borrow a live world array.

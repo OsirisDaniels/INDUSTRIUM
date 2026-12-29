@@ -1,6 +1,6 @@
 // Single private worker World; ownership of each packet transfers in and back out.
-import {World} from '../js/world.js?v=0242';
-import {adoptWorkerState,releaseWorkerState,transferList} from './terrain-state.js?v=0450';
+import {World} from '../js/world.js?v=0570';
+import {adoptWorkerState,releaseWorkerState,transferList} from './terrain-state.js?v=0570';
 const world=new World();
 self.onmessage=e=>{
  const {id,state}=e.data||{};
