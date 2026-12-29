@@ -225,3 +225,23 @@ Historical roadmap paragraphs above describe the release at that time, not the c
 - Start menu redesigned as an industrial simulation-game entry point, with original code-native atmospheric art, a clear Continue factory action, New Game, actual manual saves/import, settings, help and Build number only. Continue uses validated durable autosave metadata (mode, cycle, seed, capital, machines, saved date when known); missing/corrupt saves cannot be continued. No new autosave is generated merely by opening the game, visiting settings or leaving the app before explicit start/load.
 - New Game reviews Career/Creative, seed and weather, then explicitly creates the factory. Existing autosave replacement requires confirmation, and manual slots stay intact; manual slot overwrite also requires confirmation. Saved factory access and original import remain available. Menu-launched panels remain paused with explicit Back and Resume factory (settings) actions; keyboard Escape works, background game inputs are inactive during menu/subpanels/dialog.
 - Phone-size and desktop layout, keyboard focus and real save/start/load/cancel/recovery flows are tested through the game. Existing factory systems and settings remain unchanged. This is a presentation/entry workflow pass, not a Stage 5.3 hardware milestone; device, original signing, and physical Samsung FPS remain unverified.
+
+## Build 0.54 — physical Android Stage 5.3 benchmark (29 December 2026 NZDT)
+
+- **Device and test scope:** Samsung Remote Test Lab, real Galaxy S23 Ultra (SM-S918B, Android 15 / One UI 7.0), portrait. Installed and launched a separate, disposable, offline-signed diagnostic APK from Build 0.54 source commit `2b7422d2e1df8709a08cfd1e3125657e61fc876d`; APK SHA-256 `21d54439c4f6edfe4230fa77607ffd44a3022e736d43e93c1dd77fdc4a6e73a5`. The harness opens the existing live render lab in Android WebView with bundled assets and an isolated secure origin, no Internet permission, no access to real factory saves, and a compact report. Simulation source is unchanged. This is not installation of the original release-signed APK, not a Chrome browser test, and not a test of arbitrary production saves.
+- **Method:** two consecutive matched live-render comparisons, seed 137, 4-machine quiet and 96-machine busy fixtures, Balanced 1×, fixed viewport/camera/zoom, sprites/effects enabled, GPU lighting off, 120 committed ticks per sample; quiet standard/worker and busy worker/standard. All eight samples ran the real game renderer. Values below are transcribed from the actual handset's diagnostic report (not remote stream FPS or emulated results).
+
+| Run | Workload | Mode | Ticks/s | FPS | p95 frame interval (ms) | CPU update (ms/frame) |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 1 | Quiet (4) | Standard | 20.77 | 118.61 | 8.4 | 0.89 |
+| 1 | Quiet (4) | Worker | 20.81 | 119.82 | 8.4 | 0.83 |
+| 1 | Busy (96) | Standard | 20.73 | 116.71 | 8.4 | 1.16 |
+| 1 | Busy (96) | Worker | 20.81 | 118.95 | 8.4 | 1.01 |
+| 2 | Quiet (4) | Standard | 20.77 | 118.26 | 8.4 | 0.92 |
+| 2 | Quiet (4) | Worker | 20.81 | 119.64 | 8.4 | 0.89 |
+| 2 | Busy (96) | Standard | 20.80 | 117.22 | 8.4 | 1.12 |
+| 2 | Busy (96) | Worker | 20.82 | 118.95 | 8.4 | 0.97 |
+
+- **Correctness:** both runs reported exact-state/matched conditions/render/worker PASS for both workloads; 960 total committed ticks across eight samples. All four worker samples reported 120 worker commits, zero fallback and zero stale responses. Throughput was maintained. Busy average main-thread update CPU improved from 1.14 to 0.99 ms/frame (~13.2% less); mean FPS improved from 116.97 to 118.95 (~1.7%), whereas p95 remained 8.4 ms in every sample. These are browser/WebView cadence and CPU preparation measurements, not direct GPU timings or a guarantee of frame rate on other hardware or larger factories.
+- **Gate decision:** initial physical Android A/B measurement and disposable APK install/launch succeeded. Stage 5.3's **worker-default promotion gate remains open**: no meaningful repeatable frame-time improvement on this phone, no low-end physical test, and no original signed APK installation or production save verification. Keep standard engine default and worker opt-in; retest on a materially more constrained phone or representative larger workload before promotion. No production build, worker default or save format changed. Test package removed, temporary awake setting restored and lab phone returned.
+
