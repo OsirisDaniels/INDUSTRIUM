@@ -33,7 +33,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  if(process.env.OUTPUT_DIR)await page.screenshot({path:path.join(process.env.OUTPUT_DIR,'pressure-report.png')});
  const locate=panel.locator('[data-pressure-locate="59,90"]');assert(await locate.count()>0,'live pipe coordinate locator');await locate.first().tap();
  await page.locator('#machineReadout').waitFor({state:'visible'});assert.match(await page.locator('#machineReadout').textContent(),new RegExp('Water 3/4.*Pressure '+pipe.pipePressure+'/100'));
- const afterLocate=await saved();assert.deepEqual(afterLocate.grid,before.grid);assert.deepEqual(afterLocate.factory,before.factory);assert.equal(await page.locator('#pause').textContent(),'Resume');
+ const afterLocate=await saved();assert.deepEqual(afterLocate.grid,before.grid);assert.deepEqual(afterLocate.factory,before.factory);assert.deepEqual(afterLocate.living,before.living);assert.deepEqual(afterLocate.structures,before.structures);assert.equal(await page.locator('#pause').textContent(),'Resume');
  const camera=await page.evaluate(()=>{const c=window.__pressureGame.scene.getScene('FactoryWorld').cameras.main;return {x:c.scrollX+c.width/2,y:c.scrollY+c.height/2,z:c.zoom}});
  assert(Math.abs(camera.x-59*4)<5,'locate focuses actual world x coordinate');assert.equal(await page.evaluate(()=>window.__pressureGame.scene.getScene('FactoryWorld').children.list.filter(o=>o.texture?.key==='engineer-043').length),1);
  if(process.env.OUTPUT_DIR)await page.screenshot({path:path.join(process.env.OUTPUT_DIR,'pressure-located.png')});
