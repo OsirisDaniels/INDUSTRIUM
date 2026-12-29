@@ -8,7 +8,7 @@ import {createProfiler} from './profiler.js?v=0390';
 import {decodeFactorySave} from './save-transfer.js?v=0510';
 import {createEngineerSprite} from './engineer-sprite.js?v=0480';
 import {createIndustrialSprites} from './sprites.js?v=0510';
-import {createStructures} from './structures.js?v=0480';
+import {createStructures} from './structures.js?v=0530';
 import {createHybrid} from './hybrid.js?v=0480';
 import {Autonomy} from './autonomy.js?v=0510';
 import {createPlayer} from './player.js?v=0480';
@@ -25,6 +25,7 @@ import {createGameShell} from './shell.js?v=0510';
 import {createMigration} from './migration.js?v=0510';
 import {Dynamics} from './dynamics.js?v=0120';
 import {createOperations} from './operations.js?v=0510';
+import {createPressureDebug} from './pressure-debug.js?v=0530';
 import {isPipe,isValve,validateWaterNetworkSave} from '../js/pipes.js?v=0510';
 import {World,W,H,T,COLORS,REGIONS} from '../js/world.js?v=0242';
 import {Factory,PRICES,DEMAND,ROTATABLE_MACHINES,COLORS as MACHINE_COLORS} from '../js/factory.js?v=0510';
@@ -523,11 +524,13 @@ function focusMachine(m){
   clampCamera();
  }
 }
-function focusTerrain(x,y){mode='pan';player.follow=false;hoverCell=null;refreshButtons();coreUI?.hide();shell?.closeSheet();travel(x,y);notice('Roof risk at '+x+', '+y+' · build support beneath the roof')}
+function focusTerrain(x,y,label='Roof risk'){mode='pan';player.follow=false;hoverCell=null;refreshButtons();coreUI?.hide();shell?.closeSheet();travel(x,y);notice(label+' at '+x+', '+y+(label==='Roof risk'?' · build support beneath the roof':''))}
 operations=createOperations(factory,{notice,save:()=>saveEngine(true),status,focusMachine,focusTerrain,refreshNetworks:()=>{core.refresh();renderMachines(worldTime);coreUI?.render()}});
 coreUI=createCoreUI({core,living,intelligence,autonomy,factory,notice,save:()=>saveEngine(true),sound,focusMachine,focusTerrain});
 migration=createMigration({storage,world,factory,dynamics,living,intelligence,autonomy,player,core,structures,save:()=>saveEngine(true),refresh:()=>{resetTerrainProfile();resetPresentation();operations?.resetOverview();renderTerrain();renderMachines();status();operations?.render();shell?.refreshCatalog();shell?.updateMenu();coreUI?.render()},notice,travel:i=>travel(i*60+30,90)});
 shell=createGameShell({world,factory,dynamics,operations,migration,notice,onTravel:travel,onNewWorld:newWorld,onPause:p=>{paused=!!p;acc=0;renderEngineer(worldTime,0,true);if(paused)invalidateTerrain();else cancelBenchmark();refreshButtons()},onSave:saveEngine,onBrush:n=>{brush=n},onCreativeChange:creative=>{if(!creative){material=-1;if(mode==='paint')notice('Career Mode: excavation only')}refreshButtons()}});
+const pressureDebug=createPressureDebug({factory,structures,hybrid,root:$('pressureDebug'),focus:m=>{if(m?.kind){shell.openSheet('industry',true);focusMachine(m)}else if(m)focusTerrain(m.x,m.y,'Sampled terrain condition')}});
+$('pressureDiagnostics').addEventListener('toggle',()=>{if($('pressureDiagnostics').open)pressureDebug.render()});
 $('coreOpen').onclick=()=>{shell.openSheet('industry',true);coreUI.show()};
 if(labConfig){shell.setMenu(false);paused=true;refreshButtons();for(const el of document.querySelectorAll('button,input,select,textarea,a'))el.tabIndex=-1}else shell.setMenu(true);startPhaser();
 window.addEventListener('pagehide',()=>{cancelBenchmark();invalidateTerrain();stopProfile('Stopped when app was hidden');if(scene)saveEngine(true)});

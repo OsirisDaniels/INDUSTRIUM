@@ -77,5 +77,18 @@ export function createStructures(world,factory){
   const stride=detail==='low'?5:3;
   for(let y=y0;y<=y1&&drawn<100;y+=stride)for(let x=x0;x<=x1&&drawn<100;x+=stride){const i=y*W+x;if(pressure[i]>100){graphics.fillStyle(0x85d8ff,.13);graphics.fillCircle(x*4+2,y*4+2,2);drawn++}}
  }
- return{step,reset,restore,snapshot,stats,draw,get revision(){return revision},get enabled(){return enabled},set enabled(v){enabled=!!v;factory.structuralActive=enabled;if(!enabled)factory.structuralRisks=[]}};
+ // Explicit read-only diagnostic, never called by the render or simulation loop.
+ // Values are sampled scores (not instantaneous physical pressure) and not persisted.
+ function pressureDiagnostics(limit=8){
+  if(!enabled)return [];
+  const max=Math.max(0,Math.min(8,Math.floor(limit)||0)),rows=[];
+  if(!max)return rows;
+  const g=world.grid,b=world.blocks;
+  for(let i=68*W+2;i<(H-3)*W;i++){const x=i%W,y=i/W|0,t=g[i];if(x<2||x>W-3||pressure[i]<=100||!liquid.has(t)||b[i])continue;
+   if(g[i-W]!==t||g[i-2*W]!==t||g[i+W]===T.AIR||!(solid.has(g[i-1])||b[i-1]||solid.has(g[i+1])||b[i+1]))continue;
+   rows.push({x,y,material:t,score:pressure[i]});rows.sort((a,b)=>b.score-a.score||a.y-b.y||a.x-b.x);if(rows.length>max)rows.pop()
+  }
+  return rows
+ }
+ return{step,reset,restore,snapshot,stats,draw,pressureDiagnostics,get revision(){return revision},get enabled(){return enabled},set enabled(v){enabled=!!v;factory.structuralActive=enabled;if(!enabled)factory.structuralRisks=[]}};
 }
