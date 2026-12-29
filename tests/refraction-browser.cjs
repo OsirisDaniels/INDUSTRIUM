@@ -61,6 +61,14 @@ const KEY='industrium-terrain-refraction-052', SAVE='industrium-phaser-engine-v1
  const writeShot=(s,n)=>{if(process.env.OUTPUT_DIR)fs.writeFileSync(path.join(process.env.OUTPUT_DIR,n),Buffer.from(s.png.split(',')[1],'base64'))};
  try{
   const {ctx,page,toggle}=await create();
+  // The atmospheric graphics overlay applies *different* translucent
+  // regional colors on either side of x=480, through the oil pocket.
+  // Adjacent terrain texels across that boundary cannot be compared against
+  // their differently composited off-frame colors. Hide only this purely
+  // decorative layer during the exact source-pixel proof; retain all other
+  // sprites, terrain and the actual depth-0.5 shader. Restore it immediately
+  // after the exact Off restoration capture, before the gameplay checks.
+  await page.evaluate(()=>{const scene=window.__refractionGame.scene.getScene('FactoryWorld'),fx=scene.children.list.find(o=>o.type==='Graphics'&&o.depth===6);if(!fx||!fx.visible)throw Error('Expected visible regional atmosphere layer');fx.setVisible(false);});
   const saved=await snapshot(page),off=await capture(page);
   await toggle.tap();await active(page);
   assert.match(await page.locator('#gpuEffects').textContent(),/GPU Off/,'lighting option remains separate');
@@ -115,6 +123,7 @@ const KEY='industrium-terrain-refraction-052', SAVE='industrium-phaser-engine-v1
   writeShot(off,'refraction-off.png');writeShot(on,'refraction-on.png');
   await toggle.tap();await waitState(page,/disabled by default/i);
   const restored=await capture(page);assert.equal(restored.png,off.png,'toggle off exactly restores original framebuffer');writeShot(restored,'refraction-restored.png');
+  await page.evaluate(()=>{const scene=window.__refractionGame.scene.getScene('FactoryWorld'),fx=scene.children.list.find(o=>o.type==='Graphics'&&o.depth===6);if(!fx||fx.visible)throw Error('Expected isolated atmosphere layer');fx.setVisible(true);});
   await toggle.tap();await active(page);
   for(const tier of ['fast','ultra']){await page.locator('#performanceMode').selectOption(tier);await standby(page)}
   await page.locator('#performanceMode').selectOption('balanced');await active(page);
