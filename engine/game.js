@@ -1,6 +1,6 @@
 import {cameraPose,clampPose,cameraView,applyCameraPose,screenToWorld,panPose,pinchPose,followPose,damp,viewNeedsRefresh,createEngineerMotion} from './motion.js?v=0480';
 import {createTerrainSync} from './terrain-sync.js?v=0570';
-import {parseRenderLab,gameStorage,populateRenderFixture,seededCycle,canonicalRenderState,createRenderRecorder} from './render-lab-runtime.js?v=0590';
+import {parseRenderLab,gameStorage,populateRenderFixture,seededCycle,canonicalRenderState,createRenderRecorder} from './render-lab-runtime.js?v=0600';
 import {createFramePump} from './frame-pump.js?v=0460';
 import {runMatchedBenchmark,benchmarkReport} from './matched-benchmark.js?v=0570';
 import {createSimulationCycle} from './simulation-cycle.js?v=0510';

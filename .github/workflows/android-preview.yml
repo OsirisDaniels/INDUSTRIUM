@@ -37,6 +37,12 @@ jobs:
           ref: 2bf719929d9a84a57bf55c553eeddad2d82b19ed
           path: pace-baseline
           persist-credentials: false
+      - name: Check out exact previous clock and native baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 239485adf9533d6785558ae132e80879fe22f590
+          path: native-baseline
+          persist-credentials: false
       - name: Verify business logic
         run: |
           node tests/alpha036.test.mjs
@@ -63,6 +69,7 @@ jobs:
           TERRAIN_BASELINE="$PWD/terrain-baseline" node tests/alpha057.test.mjs
           PAINT_BASELINE="$PWD/paint-baseline" node tests/alpha058.test.mjs
           node tests/alpha059.test.mjs
+          PYTHONDONTWRITEBYTECODE=1 python3 tests/android-packaging.test.py
       - name: Render authored sprite gallery in Chromium
         shell: bash
         run: |
@@ -134,7 +141,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          RENDER_BASELINE="$PWD/pace-baseline" PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/factory-render-comparison.cjs
+          RENDER_BASELINE="$PWD/native-baseline" PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/factory-render-comparison.cjs
       - name: Preserve cross-build render comparison
         uses: actions/upload-artifact@v4
         with:
@@ -236,14 +243,22 @@ jobs:
           set +o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses
           set -o pipefail
-      - name: Build disposable APK
+      - name: Build isolated signed previews and reject wrong release key
         shell: bash
         run: |
           set -euo pipefail
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
           export INDUSTRIUM_KEYSTORE="$RUNNER_TEMP/industrium-ci.jks"
           export INDUSTRIUM_KEYSTORE_PASSWORD="disposable-test-key"
-          keytool -genkeypair -keystore "$INDUSTRIUM_KEYSTORE" -storepass "$INDUSTRIUM_KEYSTORE_PASSWORD" -keypass "$INDUSTRIUM_KEYSTORE_PASSWORD" -alias industrium -keyalg RSA -keysize 2048 -validity 2 -dname "CN=INDUSTRIUM CI TEST"
+          keytool -genkeypair -keystore "$INDUSTRIUM_KEYSTORE" -storepass:env INDUSTRIUM_KEYSTORE_PASSWORD -keypass:env INDUSTRIUM_KEYSTORE_PASSWORD -alias industrium -keyalg RSA -keysize 2048 -validity 2 -dname "CN=INDUSTRIUM CI TEST"
+          if INDUSTRIUM_BUILD_MODE=release bash android/build.sh "$RUNNER_TEMP/rejected-release.apk" >"$RUNNER_TEMP/rejected-release.log" 2>&1; then echo "Wrong key accepted for release"; exit 1; fi
+          grep -q 'Signing certificate does not match original' "$RUNNER_TEMP/rejected-release.log"
+          test ! -e "$RUNNER_TEMP/rejected-release.apk"
+          # Package exact previous web assets with the same isolated preview identity;
+          # only the build-time guard/helper changes in this disposable checkout.
+          cp android/build.sh android/package-config.py native-baseline/android/
+          export INDUSTRIUM_BUILD_MODE=preview
+          bash native-baseline/android/build.sh "$RUNNER_TEMP/preview-previous.apk"
           bash android/build.sh "$RUNNER_TEMP/preview-test.apk"
       - name: Start clean Android emulator
         shell: bash
@@ -262,30 +277,11 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-      - name: Install and launch native preview
+      - name: Install native 0.59 preview and verify in-place 0.60 update
         shell: bash
         run: |
           set -euo pipefail
-          adb install "$RUNNER_TEMP/preview-test.apk"
-          adb shell pm path nz.industrium.game
-          adb shell am start -W -n nz.industrium.game/.GameActivity
-          sleep 4
-          adb shell pidof nz.industrium.game
-          adb shell dumpsys activity activities | grep -E '(mResumedActivity|topResumedActivity).*nz.industrium.game'
-          # A cold WebView may be foreground before its accessibility tree is ready.
-          for attempt in {1..10}; do
-            adb shell uiautomator dump /sdcard/industrium-window.xml || true
-            adb shell cat /sdcard/industrium-window.xml > "$RUNNER_TEMP/game-window.xml" || true
-            if grep -q 'Continue factory' "$RUNNER_TEMP/game-window.xml"; then break; fi
-            sleep 3
-          done
-          python3 - <<'PY'
-          import os,xml.etree.ElementTree as ET
-          root=ET.parse(os.environ['RUNNER_TEMP']+'/game-window.xml')
-          labels=[n.get('text','')+' '+n.get('content-desc','') for n in root.iter('node')]
-          print('Visible accessibility labels:', '\n'.join(x.strip() for x in labels if x.strip()))
-          assert any('Continue factory' in label for label in labels), 'Game menu not visible in WebView accessibility tree'
-          PY
+          python3 -u tests/android-preview-upgrade.py "$RUNNER_TEMP/preview-previous.apk" "$RUNNER_TEMP/preview-test.apk"
       - name: Diagnostics
         if: failure()
         run: |

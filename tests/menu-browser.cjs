@@ -28,7 +28,7 @@ const KEY='industrium-phaser-engine-v1',SLOT='industrium-engine-slot-1',OLD='ind
  try{
   // First-start and real mobile layouts. No fabricated autosaves or implicit Continue.
   for(const [width,height] of [[320,640],[360,800],[390,844],[412,915]]){
-   const {ctx,page}=await boot(width,height);await fits(page);assert(await page.locator('#menuResume').isDisabled());assert(await page.locator('#menuClose').isDisabled());assert.match(await page.locator('#mainMenu').textContent(),/Build 0\.59/i);assert.match(await page.locator('#menuSaveNote').textContent(),/no|new|start/i);assert.equal(await raw(page),null);
+   const {ctx,page}=await boot(width,height);await fits(page);assert(await page.locator('#menuResume').isDisabled());assert(await page.locator('#menuClose').isDisabled());assert.match(await page.locator('#mainMenu').textContent(),/Build 0\.60/i);assert.match(await page.locator('#menuSaveNote').textContent(),/no|new|start/i);assert.equal(await raw(page),null);
    await shot(page,'first-'+width);await pagehide(page);assert.equal(await raw(page),null,'no-save pagehide must not create a factory');
    if(width===360){
     await open(page,'settings');const graphics=page.locator('details').filter({has:page.locator('summary',{hasText:'Graphics and performance'})});if(!await graphics.evaluate(el=>el.open))await graphics.locator('summary').tap();await page.locator('#performanceMode').selectOption('fast');assert.equal(await pause(page),'Resume');await back(page);assert.equal(await raw(page),null);
