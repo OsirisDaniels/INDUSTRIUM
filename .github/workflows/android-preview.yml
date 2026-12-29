@@ -43,6 +43,12 @@ jobs:
           ref: 239485adf9533d6785558ae132e80879fe22f590
           path: native-baseline
           persist-credentials: false
+      - name: Check out exact Build 0.60 native upgrade baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 17bd9c3aba6330025adeb2788991a2d61070cb1a
+          path: android-upgrade-baseline
+          persist-credentials: false
       - name: Verify business logic
         run: |
           node tests/alpha036.test.mjs
@@ -254,11 +260,14 @@ jobs:
           if INDUSTRIUM_BUILD_MODE=release bash android/build.sh "$RUNNER_TEMP/rejected-release.apk" >"$RUNNER_TEMP/rejected-release.log" 2>&1; then echo "Wrong key accepted for release"; exit 1; fi
           grep -q 'Signing certificate does not match original' "$RUNNER_TEMP/rejected-release.log"
           test ! -e "$RUNNER_TEMP/rejected-release.apk"
+          if INDUSTRIUM_BUILD_MODE=android bash android/build.sh "$RUNNER_TEMP/rejected-android.apk" >"$RUNNER_TEMP/rejected-android.log" 2>&1; then echo "Wrong key accepted for separate release"; exit 1; fi
+          grep -q "Signing certificate does not match separate" "$RUNNER_TEMP/rejected-android.log"
+          test ! -e "$RUNNER_TEMP/rejected-android.apk"
           # Package exact previous web assets with the same isolated preview identity;
           # only the build-time guard/helper changes in this disposable checkout.
-          cp android/build.sh android/package-config.py native-baseline/android/
+          cp android/build.sh android/package-config.py android-upgrade-baseline/android/
           export INDUSTRIUM_BUILD_MODE=preview
-          bash native-baseline/android/build.sh "$RUNNER_TEMP/preview-previous.apk"
+          bash android-upgrade-baseline/android/build.sh "$RUNNER_TEMP/preview-previous.apk"
           bash android/build.sh "$RUNNER_TEMP/preview-test.apk"
       - name: Start clean Android emulator
         shell: bash
@@ -277,7 +286,7 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
           adb shell settings put global animator_duration_scale 0
-      - name: Install native 0.59 preview and verify in-place 0.60 update
+      - name: Install native 0.60 preview and verify in-place 0.61 update
         shell: bash
         run: |
           set -euo pipefail

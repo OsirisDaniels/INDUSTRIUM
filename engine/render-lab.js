@@ -1,4 +1,4 @@
-import {matchRenderSamples,renderReport} from './render-lab-runtime.js?v=0600';
+import {matchRenderSamples,renderReport} from './render-lab-runtime.js?v=0610';
 const $=id=>document.getElementById(id),run=$('run'),stress=$('stressRun'),cancel=$('cancel'),copy=$('copy'),status=$('status'),report=$('report'),overlay=$('runOverlay'),runStatus=$('runStatus'),quick=$('quickReport');
 let controller=null,seq=0;
 const defaultJobs=[['quiet','standard',1,120],['quiet','worker',1,120],['busy','worker',1,120],['busy','standard',1,120]];

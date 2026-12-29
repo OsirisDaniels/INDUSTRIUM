@@ -11,6 +11,12 @@ ANDROID = "http://schemas.android.com/apk/res/android"
 A = "{" + ANDROID + "}"
 RELEASE_PACKAGE = "nz.industrium.game"
 PREVIEW_PACKAGE = "nz.industrium.preview"
+ANDROID_PACKAGE = "nz.industrium.android"
+ANDROID_CERT = "289db75a0ff4ac760863b507b1641dce08f300e6ef6893467fef79ed54d0a7a6"
+FIRST_ANDROID_CODE = 61
+MODES = ("release", "preview", "android")
+PACKAGES = {"release": RELEASE_PACKAGE, "preview": PREVIEW_PACKAGE, "android": ANDROID_PACKAGE}
+LABELS = {RELEASE_PACKAGE: "INDUSTRIUM", PREVIEW_PACKAGE: "INDUSTRIUM Preview", ANDROID_PACKAGE: "INDUSTRIUM Android"}
 ACTIVITY = "nz.industrium.game.GameActivity"
 # Public certificate fingerprint from the exact delivered original APK.
 ORIGINAL_CERT = "c719caa8a2fea35749d1ec340ce66d33eddd6d8cc523fb5f8e289dd4f5cdd862"
@@ -32,11 +38,13 @@ def build_manifest(template, out, code, name, mode):
     tree = ET.parse(template)
     root = tree.getroot()
     # Application ID and Activity Java class are intentionally distinct for preview.
-    root.set("package", PREVIEW_PACKAGE if mode == "preview" else RELEASE_PACKAGE)
+    if mode == "android" and code < FIRST_ANDROID_CODE:
+        raise ValueError("Separate Android identity begins at Build 0.61")
+    root.set("package", PACKAGES[mode])
     root.set(A+"versionCode", str(code))
     root.set(A+"versionName", name)
     app = root.find("application")
-    app.set(A+"label", "INDUSTRIUM Preview" if mode == "preview" else "INDUSTRIUM")
+    app.set(A+"label", LABELS[PACKAGES[mode]])
     app.find("activity").set(A+"name", ACTIVITY)
     if root.findall("uses-permission") or root.findall("uses-permission-sdk-23"):
         raise ValueError("Offline package must not request permissions")
@@ -64,8 +72,10 @@ def accept_key(mode, fingerprint):
         raise ValueError("Missing valid public certificate fingerprint")
     if mode == "release" and fingerprint != ORIGINAL_CERT:
         raise ValueError("Signing certificate does not match original INDUSTRIUM release")
-    if mode == "preview" and fingerprint == ORIGINAL_CERT:
-        raise ValueError("Preview must use a separate disposable signing identity, not the original release certificate")
+    if mode == "android" and fingerprint != ANDROID_CERT:
+        raise ValueError("Signing certificate does not match separate INDUSTRIUM Android release")
+    if mode == "preview" and fingerprint in (ORIGINAL_CERT, ANDROID_CERT):
+        raise ValueError("Preview must use a separate disposable signing identity, not either release certificate")
 
 def run(args):
     return subprocess.check_output([str(x) for x in args], text=True)
@@ -78,7 +88,7 @@ def inspect_apk(tools, apk, expected_package, expected_cert):
     package, code, name = package_from_badging(info)
     if package != expected_package:
         raise ValueError("APK application ID differs from expected package")
-    label = "INDUSTRIUM Preview" if expected_package == PREVIEW_PACKAGE else "INDUSTRIUM"
+    label = LABELS[expected_package]
     if f"application-label:'{label}'" not in info:
         raise ValueError("APK launcher label differs from expected app identity")
     if re.search(r"^uses-permission", info, re.M):
@@ -87,20 +97,20 @@ def inspect_apk(tools, apk, expected_package, expected_cert):
         raise ValueError("APK launchable Activity differs from expected class")
     return code, name
 
-def check_prior(code, prior_code):
-    if prior_code < MIN_ORIGINAL_CODE or prior_code >= code:
+def check_prior(code, prior_code, minimum=MIN_ORIGINAL_CODE):
+    if prior_code < minimum or prior_code >= code:
         raise ValueError("Candidate APK versionCode must exceed the previous release")
 
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="command", required=True)
     v = sub.add_parser("manifest")
-    v.add_argument("index"); v.add_argument("template"); v.add_argument("out"); v.add_argument("mode", choices=("release","preview"))
-    key = sub.add_parser("key"); key.add_argument("mode", choices=("release","preview")); key.add_argument("fingerprint")
+    v.add_argument("index"); v.add_argument("template"); v.add_argument("out"); v.add_argument("mode", choices=MODES)
+    key = sub.add_parser("key"); key.add_argument("mode", choices=MODES); key.add_argument("fingerprint")
     prior = sub.add_parser("previous")
-    prior.add_argument("tools", type=pathlib.Path); prior.add_argument("apk", type=pathlib.Path); prior.add_argument("candidate_code", type=int)
+    prior.add_argument("tools", type=pathlib.Path); prior.add_argument("apk", type=pathlib.Path); prior.add_argument("candidate_code", type=int); prior.add_argument("mode", choices=("release", "android"), nargs="?", default="release")
     verify = sub.add_parser("verify")
-    verify.add_argument("tools", type=pathlib.Path); verify.add_argument("apk", type=pathlib.Path); verify.add_argument("mode", choices=("release","preview"))
+    verify.add_argument("tools", type=pathlib.Path); verify.add_argument("apk", type=pathlib.Path); verify.add_argument("mode", choices=MODES)
     verify.add_argument("fingerprint"); verify.add_argument("code", type=int); verify.add_argument("name")
     args = ap.parse_args()
     if args.command == "manifest":
@@ -110,12 +120,14 @@ def main():
     elif args.command == "key":
         accept_key(args.mode, args.fingerprint)
     elif args.command == "previous":
-        code, name = inspect_apk(args.tools, args.apk, RELEASE_PACKAGE, ORIGINAL_CERT)
-        check_prior(args.candidate_code, code)
+        cert = ORIGINAL_CERT if args.mode == "release" else ANDROID_CERT
+        minimum = MIN_ORIGINAL_CODE if args.mode == "release" else FIRST_ANDROID_CODE
+        code, name = inspect_apk(args.tools, args.apk, PACKAGES[args.mode], cert)
+        check_prior(args.candidate_code, code, minimum)
         print(f"Verified previously signed release version {name} (code {code})")
     else:
         accept_key(args.mode, args.fingerprint)
-        package = PREVIEW_PACKAGE if args.mode == "preview" else RELEASE_PACKAGE
+        package = PACKAGES[args.mode]
         code, name = inspect_apk(args.tools,args.apk,package,args.fingerprint)
         if (code,name) != (args.code,args.name):
             raise ValueError("APK version does not match game build")

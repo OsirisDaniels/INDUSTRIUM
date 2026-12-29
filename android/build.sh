@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 : "${INDUSTRIUM_KEYSTORE:?Set INDUSTRIUM_KEYSTORE to your authorized keystore}"
 : "${INDUSTRIUM_KEYSTORE_PASSWORD:?Set the keystore password in the environment}"
 mode="${INDUSTRIUM_BUILD_MODE:-release}"
-case "$mode" in release|preview) ;; *) echo "INDUSTRIUM_BUILD_MODE must be release or preview" >&2; exit 1;; esac
+case "$mode" in release|preview|android) ;; *) echo "INDUSTRIUM_BUILD_MODE must be release, preview or android" >&2; exit 1;; esac
 tools="$ANDROID_HOME/build-tools/35.0.0"
 platform="$ANDROID_HOME/platforms/android-35/android.jar"
 output="${1:-$PWD/INDUSTRIUM-$mode.apk}"
@@ -19,7 +19,14 @@ trap 'rm -rf "$work"' EXIT
 read -r version_code version_name < <(python3 android/package-config.py manifest engine/index.html android/AndroidManifest.xml "$work/AndroidManifest.xml" "$mode")
 if [[ "$mode" == release ]]; then
   : "${INDUSTRIUM_PREVIOUS_APK:?Set the exact previous release-signed APK to verify in-place upgrade continuity}"
-  python3 android/package-config.py previous "$tools" "$INDUSTRIUM_PREVIOUS_APK" "$version_code"
+  python3 android/package-config.py previous "$tools" "$INDUSTRIUM_PREVIOUS_APK" "$version_code" release
+elif [[ "$mode" == android ]]; then
+  if [[ "$version_code" == 61 && -z "${INDUSTRIUM_PREVIOUS_APK:-}" ]]; then
+    echo "First separate Android release, no previous package"
+  else
+    : "${INDUSTRIUM_PREVIOUS_APK:?Set the previous INDUSTRIUM Android APK for update continuity}"
+    python3 android/package-config.py previous "$tools" "$INDUSTRIUM_PREVIOUS_APK" "$version_code" android
+  fi
 fi
 mkdir -p "$work/assets" "$work/classes" "$work/dex"
 cp -R engine js "$work/assets/"

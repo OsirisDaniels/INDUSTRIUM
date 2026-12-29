@@ -64,8 +64,8 @@ def original_absent():
     assert result.returncode in (0,1) and not result.stdout.strip(),"Original app must never be present in the disposable preview emulator"
 def main(previous,current):
     original_absent()
-    print(adb("install",previous),flush=True);check_version(59);launch()
-    previous_menu=visible_continue("Build 0.59")
+    print(adb("install",previous),flush=True);check_version(60);launch()
+    previous_menu=visible_continue("Build 0.60")
     assert matching(previous_menu,"New game",enabled=True)
     assert matching(previous_menu,"No saved factory yet"),"Preview must begin isolated and empty"
     tap("New game",previous_menu)
@@ -76,15 +76,15 @@ def main(previous,current):
     created=wait_for("Continue factory",check=lambda root: seed_of(root) is not None,enabled=True)
     seed=seed_of(created);assert seed
     print("Created disposable preview factory seed",seed,flush=True)
-    adb("shell","am","force-stop",PACKAGE);launch();visible_continue("Build 0.59",seed)
+    adb("shell","am","force-stop",PACKAGE);launch();visible_continue("Build 0.60",seed)
     adb("shell","am","force-stop",PACKAGE)
-    print(adb("install","-r",current),flush=True);check_version(60);launch()
-    updated=visible_continue("Build 0.60",seed)
+    print(adb("install","-r",current),flush=True);check_version(61);launch()
+    updated=visible_continue("Build 0.61",seed)
     assert matching(updated,"Career",enabled=False),"Factory career metadata not visible"
     tap("Continue factory",updated)
     tap("Open game menu",wait_for("Open game menu",enabled=True))
-    visible_continue("Build 0.60",seed)
+    visible_continue("Build 0.61",seed)
     original_absent()
-    print("ANDROID PREVIEW UPGRADE PASS: same-signer version 59→60, disposable factory seed preserved, Continue reopened, original application ID untouched. This is not the original release APK/signing or a Samsung installation test.",flush=True)
+    print("ANDROID PREVIEW UPGRADE PASS: same-signer version 60→61, disposable factory seed preserved, Continue reopened, original application ID untouched. This is not the original release APK/signing or a Samsung installation test.",flush=True)
 
 if __name__=="__main__":main(sys.argv[1],sys.argv[2])
