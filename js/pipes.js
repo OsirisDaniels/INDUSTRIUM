@@ -57,13 +57,30 @@ export function pipeTopology(machines){
  for(const n of nodes)for(const [dx,dy] of DIRS)for(let d=1;d<=PIPE_RANGE;d++){const next=index.get(key(n.x+dx*d,n.y+dy*d));if(next){if(sameFluid(n,next)&&valvePort(n,dx,dy)&&valvePort(next,-dx,-dy))neighbors.get(n).push(next);break}}
  return {nodes,index,neighbors};
 }
+// Simulation cache owns geometry only. Every operation uses the same live
+// objects for pressure, valve state, inventory and integrity. Array identity,
+// order, object identity and direct coordinate/type/direction edits must all
+// invalidate; saves and hazard losses therefore cannot retain old graph nodes.
+const operationLayouts=new WeakMap();
+function operationTopology(factory){
+ const machines=factory.machines,prior=operationLayouts.get(factory);
+ let same=prior?.machines===machines&&prior.layout.length===machines.length;
+ if(same)for(let i=0;i<machines.length;i++){const m=machines[i],r=prior.layout[i];if(m!==r.m||m.kind!==r.kind||m.x!==r.x||m.y!==r.y||m.dir!==r.dir){same=false;break}}
+ if(same)return prior;
+ const graph=pipeTopology(machines),inlets=new Map();
+ if(graph.nodes.length)for(const m of machines)if(isPump(m))inlets.set(m,pipeInlet(m,graph.nodes));
+ const entry={machines,layout:machines.map(m=>({m,kind:m.kind,x:m.x,y:m.y,dir:m.dir})),...graph,inlets};
+ operationLayouts.set(factory,entry);return entry
+}
 const connected=n=>!n.pipeBurst&&!isClosedValve(n);
 function connectedComponents(nodes,neighbors){const seen=new Set(),result=[];for(const n of nodes){if(!connected(n)||seen.has(n))continue;const component=[n];seen.add(n);for(let i=0;i<component.length;i++)for(const p of neighbors.get(component[i])||[])if(connected(p)&&!seen.has(p)){seen.add(p);component.push(p)}result.push(component)}return result}
-function sourceFor(g,m){for(let r=1;r<=8;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=m.x+dx,y=m.y+dy;if(g.at(x,y)===fluidMaterial(m)&&g.inside(x,y)&&!g.blocks[y*W+x])return {x,y}}return null}
+// Same nearest-first, row-major perimeter order, without visiting interior
+// coordinates or repeatedly deriving the pump's fixed fluid material.
+function sourceFor(g,m){const material=fluidMaterial(m);for(let r=1;r<=8;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r,step=Math.abs(dy)===r?1:r*2;dx<=r;dx+=step){const x=m.x+dx,y=m.y+dy;if(g.at(x,y)===material&&g.inside(x,y)&&!g.blocks[y*W+x])return {x,y}}return null}
 export function leakPipe(g,m){if(!m.pipeWater)return;for(let r=1;r<=3;r++)for(const [dx,dy] of DIRS){const x=m.x+dx*r,y=m.y+dy*r;if(available(g,x,y)){g.set(x,y,fluidMaterial(m));m.pipeWater--;return}}}
 export function breakPipe(factory,m){if(m.pipeBurst)return;m.pipeBurst=true;m.pipePressure=0;m.integrity=Math.max(1,Math.min(25,m.integrity||1));m.lastAction='Pipe burst';if(isOil(m))factory.oilBursts++;else if(isSteam(m))factory.steamBursts++;else factory.pipeBursts++;factory.pendingEvents.push('WARNING: '+fluidName(m).toLowerCase()+' segment burst at '+m.x+','+m.y+' · repair after clearing the outlet');factory.world.dirty=true}
 export function runPipes(factory,power){
- const g=factory.world,{nodes,index,neighbors}=pipeTopology(factory.machines);
+ const g=factory.world,{nodes,index,neighbors,inlets}=operationTopology(factory);
  if(!nodes.length)return;
  const sources=new Set(),blocked=new Set();
  for(const n of nodes){normalizePipe(n);if(n.pipeBurst){leakPipe(g,n);n.lastAction='Pipe burst · leaking '+n.pipeWater+' '+fluidName(n).toLowerCase()}else if(isClosedValve(n))n.lastAction='Valve closed';else if(isTank(n))n.lastAction=n.pipeWater>=pipeCapacity(n)?'Tank full':n.pipeWater?fluidName(n)+' stored':'Waiting for '+fluidName(n).toLowerCase();else n.lastAction=n.pipeWater?fluidName(n)+' buffered':'Waiting for '+fluidName(n).toLowerCase()}
@@ -72,7 +89,7 @@ export function runPipes(factory,power){
  for(const n of nodes)if(isOutlet(n)&&!n.pipeBurst){const o=pipeOutlet(n);if(available(g,o.x,o.y)&&!index.has(key(o.x,o.y))){ready.add(n);if(n.pipeWater){g.set(o.x,o.y,fluidMaterial(n));n.pipeWater--;if(isOil(n))factory.oilDelivered++;else if(isSteam(n))factory.steamDelivered++;else factory.pipeDelivered++;n.lastAction=fluidName(n)+' discharged'}}else n.lastAction='Outlet blocked'}
  const pumped=new Set();
  for(const m of factory.machines)if(isPump(m)&&!m.pumpClosed&&!m.autoHold&&!m.safetyHold&&power.online){
-  const n=pipeInlet(m,nodes);if(!n)continue;pumped.add(m); // no direct bypass around closed/misaligned valve
+  const n=inlets.get(m);if(!n)continue;pumped.add(m); // no direct bypass around closed/misaligned valve
   if(!sameFluid(n,m)){m.lastAction='Wrong fluid · pump blocked';continue}
   if(n.pipeBurst){m.lastAction='Pipe burst · repair inlet';continue}
   if(!pipeAcceptsPump(n,m)){m.lastAction=isClosedValve(n)?'Valve closed · pump blocked':'Valve misaligned · pump blocked';continue}

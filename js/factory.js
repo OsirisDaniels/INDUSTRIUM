@@ -1,5 +1,5 @@
 import {isSupport,SUPPORT_LIMIT,supportPlacement,buildSupportReports} from './supports.js?v=0420';
-import {isPipe,isPump,isTank,isValve,isOutlet,isOil,fluidName,fluidMaterial,sameFluid,incompatibleFluid,PIPE_LIMIT,TANK_LIMIT,pipeCapacity,normalizePipe,pipeInlet,pipeOutlet,pipeAcceptsPump,valvePort,pumpDisplacement,validateWaterNetworkSave,runPipes,breakPipe} from './pipes.js?v=0510';
+import {isPipe,isPump,isTank,isValve,isOutlet,isOil,fluidName,fluidMaterial,sameFluid,incompatibleFluid,PIPE_LIMIT,TANK_LIMIT,pipeCapacity,normalizePipe,pipeInlet,pipeOutlet,pipeAcceptsPump,valvePort,pumpDisplacement,validateWaterNetworkSave,runPipes,breakPipe} from './pipes.js?v=0560';
 import {Economy} from './economy.js?v=0380';
 import {unlocked,unlockHint} from './catalog.js?v=0510';
 import {T,W,H,REGIONS} from './world.js?v=080-frontiers-final';
@@ -34,6 +34,9 @@ const GOALS=[
  {id:'sciencefrontier',title:'Research pioneer',detail:'Purchase ten industrial research upgrades',reward:1200,rp:80,test:f=>Object.values(f.up).reduce((n,v)=>n+v,0)>=10}
 ];
 export class Factory{
+ // During a synchronous operation all live machine inventories have already
+ // been normalized. Only that scope can skip distant candidate quantities.
+ #routingPhase=false;
  constructor(world){this.world=world;this.machines=[];this.credits=600;this.ore=0;this.metal=0;this.gold=0;this.rp=0;this.up={drill:0,refining:0,energy:0,sifting:0,logistics:0,survey:0,petro:0,grid:0,stability:0};this.autoSell=false;this.market=1;this.marketTime=0;this.economy=new Economy();this.mined=0;this.refined=0;this.goldProduced=0;this.sifted=0;this.revenue=0;this.expenses=0;this.cycle=0;this.automated=0;this.claimed=[];this.weather=true;this.pendingEvents=[];this.lastEvent='Calm';this.crystal=0;this.fuel=0;this.oil=0;this.terrainDug=0;this.crystalMined=0;this.oilRefined=0;this.fuelBurned=0;this.artifacts=0;this.surveys=[];this.regionVisits=[];this.debt=0;this.loans=0;this.creative=false;this.supplyClaims=[];this.productionPlan=null;this.supplyHistory=[];this.supplyDelivered=0;this.supplyRevenue=0;this.supplyExpired=0;this.supplyTier=0;this.pipeDelivered=0;this.pipeBursts=0;this.oilDelivered=0;this.oilBursts=0;this.steamDelivered=0;this.steamBursts=0;this.supportReports=new Map();this.structuralRisks=[];this.structuralActive=true}
  snapPipeCell(x,y,kind='pipe'){let best={x,y},score=2.1;for(const m of this.machines){if((!isPipe(m)&&!isPump(m))||!sameFluid(m,{kind}))continue;const offsets=isPump(m)?[this.outlet(m,9)]:dirs.filter(([dx,dy])=>valvePort(m,dx,dy)).flatMap(([dx,dy])=>[4,5,6].map(d=>({x:m.x+dx*d,y:m.y+dy*d})));for(const p of offsets){const d=Math.hypot(x-p.x,y-p.y);if(d<score&&this.world.inside(p.x,p.y)&&!this.near(p.x,p.y,4)){best=p;score=d}}}return best}
  near(x,y,r=7){return this.machines.find(m=>Math.abs(m.x-x)<r&&Math.abs(m.y-y)<r)}
@@ -53,9 +56,19 @@ export class Factory{
  rotateMachine(m){if(!m||!ROTATABLE_MACHINES.has(m.kind))return false;m.dir=(m.dir+1)%4;this.world.dirty=true;return true}
  rotate(x,y){return this.rotateMachine(this.machines.find(m=>Math.abs(m.x-x)<=3&&Math.abs(m.y-y)<=3&&ROTATABLE_MACHINES.has(m.kind)))}
  machineAt(x,y){return this.machines.find(m=>Math.abs(m.x-x)<=3&&Math.abs(m.y-y)<=3)}
- intake(m,keys,radius=4){if(!m.capacity||this.quantity(m)>=m.capacity)return false;const g=this.world;for(let r=1;r<=radius;r++){for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=m.x+dx,y=m.y+dy,k=MATERIAL[g.at(x,y)];if(k&&keys.includes(k)&&this.accepts(m,k)){g.set(x,y,T.AIR);m.inventory[k]++;m.lastAction='Collected '+k.replaceAll('_',' ');return true}}}return false}
+ // Visit only the perimeter, in the original increasing-radius / row-major order.
+ intake(m,keys,radius=4){if(!m.capacity||this.quantity(m)>=m.capacity)return false;const g=this.world;for(let r=1;r<=radius;r++){for(let dy=-r;dy<=r;dy++)for(let dx=-r,step=Math.abs(dy)===r?1:r*2;dx<=r;dx+=step){const x=m.x+dx,y=m.y+dy,k=MATERIAL[g.at(x,y)];if(k&&keys.includes(k)&&this.accepts(m,k)){g.set(x,y,T.AIR);m.inventory[k]++;m.lastAction='Collected '+k.replaceAll('_',' ');return true}}}return false}
  transfer(from,to,key){if(!from.inventory[key]||!this.accepts(to,key)||this.quantity(to)>=to.capacity)return false;from.inventory[key]--;to.inventory[key]++;this.automated++;from.lastAction='Sending '+key.replaceAll('_',' ');to.lastAction='Receiving '+key.replaceAll('_',' ');return true}
- target(from,key){let best=null,score=Infinity;for(const m of this.machines){if(m===from||m.safetyHold||m.autoHold||!this.accepts(m,key)||this.quantity(m)>=m.capacity)continue;const dx=m.x-from.x,dy=m.y-from.y,d2=dx*dx+dy*dy;if(d2>100)continue;const priority=['sifter','kiln','press','furnace','refinery','crusher','distiller','combustor'].includes(m.kind)?-7:0;const s=priority+Math.sqrt(d2);if(s<score){score=s;best=m}}return best}
+ target(from,key){let best=null,score=Infinity;for(const m of this.machines){
+  if(m===from||m.safetyHold||m.autoHold)continue;
+  const dx=m.x-from.x,dy=m.y-from.y,d2=dx*dx+dy*dy;
+  // Reject out-of-range geometry before expensive inventory normalization.
+  // Standalone diagnostics retain the original normalization side effect.
+  if(this.#routingPhase&&d2>100)continue;
+  if(!this.accepts(m,key)||this.quantity(m)>=m.capacity||d2>100)continue;
+  const priority=['sifter','kiln','press','furnace','refinery','crusher','distiller','combustor'].includes(m.kind)?-7:0;
+  const s=priority+Math.sqrt(d2);if(s<score){score=s;best=m}
+ }return best}
  emit(m,key){const t=MATERIAL_ID[key];if(t==null)return false;const [dx,dy]=dirs[m.dir],g=this.world;const positions=[[dx*4,dy*4],[dx*5,dy*5],[0,4],[4,0],[-4,0],[0,-4],[3,3],[-3,3],[3,-3],[-3,-3]];for(const [ox,oy] of positions){const x=m.x+ox,y=m.y+oy;if(g.inside(x,y)&&g.at(x,y)===T.AIR&&!g.blocks[y*W+x]){g.set(x,y,t);m.lastAction='Released '+key.replaceAll('_',' ');return true}}return false}
  output(m,keys=['ore']){for(const key of keys){if(!m.inventory[key])continue;const to=this.target(m,key);if(to){this.transfer(m,to,key);return true}if(['sifter','kiln','press','hopper','mixer','oilrig','distiller','excavator','crystaldrill'].includes(m.kind)&&this.emit(m,key)){m.inventory[key]--;return true}}return false}
  collectLooseOre(m){return this.intake(m,KEYS,2)}
@@ -104,16 +117,17 @@ export class Factory{
   return {condition,lastAction,used,demand,route,...(isPipe(m)?{fluidName:fluidName(m),pipeWater:m.pipeWater,pipeCapacity:pipeCapacity(m),pipePressure:m.pipePressure,...(isValve(m)?{valveClosed:!!m.valveClosed,valveAxis:(m.dir&1)?'Vertical':'Horizontal'}:{})}: {}),...(support?{supportLoad:support.load,supportRating:support.rating,supportRoof:support.roof,supportFloor:support.floor}: {})};
  }
  pumpWater(m){const {x:outX,y:outY}=this.outlet(m,9),g=this.world;if(!g.inside(outX,outY)||g.at(outX,outY)!==T.AIR||g.blocks[outY*W+outX]){m.lastAction='Outlet blocked';return}
- for(let radius=1;radius<=8;radius++)for(let yy=-radius;yy<=radius;yy++)for(let xx=-radius;xx<=radius;xx++){if(Math.max(Math.abs(xx),Math.abs(yy))!==radius)continue;const sx=m.x+xx,sy=m.y+yy;if(g.at(sx,sy)!==fluidMaterial(m)||!g.inside(sx,sy)||g.blocks[sy*W+sx])continue;g.set(sx,sy,T.AIR);g.set(outX,outY,fluidMaterial(m));this.automated++;m.lastAction='Pumping '+fluidName(m).toLowerCase();return}m.lastAction='Waiting for '+fluidName(m).toLowerCase()}
+ const material=fluidMaterial(m);for(let radius=1;radius<=8;radius++)for(let yy=-radius;yy<=radius;yy++)for(let xx=-radius,step=Math.abs(yy)===radius?1:radius*2;xx<=radius;xx+=step){const sx=m.x+xx,sy=m.y+yy;if(g.at(sx,sy)!==material||!g.inside(sx,sy)||g.blocks[sy*W+sx])continue;g.set(sx,sy,T.AIR);g.set(outX,outY,material);this.automated++;m.lastAction='Pumping '+fluidName(m).toLowerCase();return}m.lastAction='Waiting for '+fluidName(m).toLowerCase()}
  excavate(m){const g=this.world,depth=m.kind==='deepdrill'?8:4;for(let dy=1;dy<=depth;dy++)for(let dx=-2;dx<=2;dx++){const x=m.x+dx,y=m.y+dy,v=g.at(x,y);if(v!==T.SAND&&v!==T.WET_SAND&&v!==T.STONE&&v!==T.SANDSOIL)continue;if(Math.random()>.4)continue;g.set(x,y,T.AIR);for(const [ox,oy] of [[-3,0],[3,0],[0,-2]])if(g.inside(x+ox,y+oy)&&g.at(x+ox,y+oy)===T.AIR){g.set(x+ox,y+oy,T.SAND);break}m.lastAction='Excavating earth';return}}
  mine(m){const max=m.kind==='deepdrill'?5+this.up.drill:m.kind==='drill'?2+this.up.drill:3,radius=m.kind==='deepdrill'?10:m.kind==='drill'?6:4;let amount=0;for(let k=0;k<max;k++){if(this.quantity(m)>=m.capacity)break;let found=false;for(let dy=-radius;dy<=radius&&!found;dy++)for(let dx=-radius;dx<=radius;dx++)if(dx*dx+dy*dy<=radius*radius&&this.world.at(m.x+dx,m.y+dy)===T.ORE){this.world.set(m.x+dx,m.y+dy,T.AIR);m.inventory.ore++;this.mined++;amount++;found=true;break}if(!found)break}if(m.kind!=='collector')this.excavate(m);m.lastAction=amount?'Mining '+amount+' ore':'Searching for ore';this.output(m,['ore'])}
  logistics(online=true){const moved=new Set();for(const m of this.machines){if(m.autoHold||m.safetyHold||!['belt','filter','hopper'].includes(m.kind)||(m.kind==='filter'&&!online))continue;const outlet=this.outlet(m,6),direct=this.machineAt(outlet.x,outlet.y);for(const k of this.transportKeys(m)){if(!m.inventory[k])continue;const to=this.transportTarget(m,k,direct,moved);if(to&&this.transfer(m,to,k)){moved.add(to);break}}}}
  processSifter(m){this.intake(m,['wet_sand'],5);const n=Math.min(m.inventory.wet_sand,1+this.up.sifting);if(n){m.inventory.wet_sand-=n;m.inventory.residue+=n;this.sifted+=n;this.rp+=n;for(let i=0;i<n;i++)if(Math.random()<.25&&this.quantity(m)<m.capacity){m.inventory.gold++;this.goldProduced++;this.rp+=2}m.lastAction='Sifting '+n+' wet sand'}else m.lastAction='Needs wet sand';this.output(m,['gold']);this.output(m,['residue'])}
  processKiln(m){this.intake(m,['residue'],5);if(m.inventory.residue>0){m.inventory.residue--;m.inventory.burnt_residue++;m.lastAction='Firing residue'}else if(!m.inventory.residue)m.lastAction='Needs residue';this.output(m,['burnt_residue'])}
  processPress(m){this.intake(m,['burnt_residue'],5);if(m.inventory.burnt_residue>=4){m.inventory.burnt_residue-=4;m.inventory.gold++;this.goldProduced++;this.rp+=3;m.lastAction='Pressing gold'}else m.lastAction='Needs 4 burnt residue';this.output(m,['gold'])}
- processCooler(m){const g=this.world,[dx,dy]=dirs[m.dir];for(let r=1;r<=5;r++)for(let ox=-r;ox<=r;ox++)for(let oy=-r;oy<=r;oy++){if(Math.max(Math.abs(ox),Math.abs(oy))!==r)continue;const x=m.x+ox,y=m.y+oy;if(g.at(x,y)!==T.WATER)continue;g.set(x,y,T.ICE);m.lastAction='Freezing water';return}m.lastAction='Needs water'}
+ // Cooling uses the original column-major perimeter order (unlike collection).
+ processCooler(m){const g=this.world,[dx,dy]=dirs[m.dir];for(let r=1;r<=5;r++)for(let ox=-r;ox<=r;ox++)for(let oy=-r,step=Math.abs(ox)===r?1:r*2;oy<=r;oy+=step){const x=m.x+ox,y=m.y+oy;if(g.at(x,y)!==T.WATER)continue;g.set(x,y,T.ICE);m.lastAction='Freezing water';return}m.lastAction='Needs water'}
  flowing(x,y){let wet=0;for(let dy=-4;dy<=4;dy+=2)for(let dx=-4;dx<=4;dx+=2)if(this.world.at(x+dx,y+dy)===T.WATER)wet++;return wet>=3}
- findCell(m,types,r=7){for(let depth=1;depth<=r;depth++)for(let dy=-depth;dy<=depth;dy++)for(let dx=-depth;dx<=depth;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==depth)continue;const x=m.x+dx,y=m.y+dy;if(this.world.inside(x,y)&&types.includes(this.world.at(x,y)))return {x,y,v:this.world.at(x,y)}}return null}
+ findCell(m,types,r=7){for(let depth=1;depth<=r;depth++)for(let dy=-depth;dy<=depth;dy++)for(let dx=-depth,step=Math.abs(dy)===depth?1:depth*2;dx<=depth;dx+=step){const x=m.x+dx,y=m.y+dy;if(this.world.inside(x,y)&&types.includes(this.world.at(x,y)))return {x,y,v:this.world.at(x,y)}}return null}
  processMixer(m){const sand=this.findCell(m,[T.SAND],6),water=this.findCell(m,[T.WATER],7);if(!sand||!water){m.lastAction='Needs loose sand and water';return}if(this.quantity(m)>=m.capacity){this.output(m,['wet_sand']);return}this.world.set(sand.x,sand.y,T.AIR);this.world.set(water.x,water.y,T.AIR);m.inventory.wet_sand+=2;m.lastAction='Hydrating loose sand';this.output(m,['wet_sand'])}
  processOilrig(m){this.intake(m,['oil'],9);this.intake(m,['oil'],9);m.lastAction=m.inventory.oil?'Extracting petroleum':'Needs oil reservoir';this.output(m,['oil'])}
  processDistiller(m){this.intake(m,['oil'],5);if(m.inventory.oil>0){m.inventory.oil--;m.inventory.fuel+=2+Math.floor(this.up.petro/2);this.oilRefined++;this.rp+=2;m.lastAction='Distilling oil into fuel'}else m.lastAction='Needs petroleum';this.output(m,['fuel'])}
@@ -132,6 +146,7 @@ export class Factory{
  this.lastEvent=msg;this.pendingEvents.push(msg)}
  operate(){
  this.cycle++;if(this.cycle%90===0)this.supplyTier=this.supplyDelivered>=20?3:this.supplyDelivered>=8?2:this.supplyDelivered>=3?1:0;if(this.cycle%4===0)this.hazardDamage();for(const m of this.machines)if(m.kind==='combustor'&&!m.safetyHold){if(m.burn>0)m.burn--;else if(m.inventory.fuel>0){m.inventory.fuel--;m.burn=18;this.fuelBurned++;this.rp++;m.lastAction='Combusting fuel'}}const p=this.power();for(const m of this.machines){this.inventory(m);m.lastAction=m.safetyHold?'Safety shutdown':m.autoHold?'Automation standby':'Ready'}
+ this.#routingPhase=true;try{
  for(const m of this.machines)if(!m.safetyHold&&!m.autoHold&&['belt','filter','hopper'].includes(m.kind)&&(!DEMAND[m.kind]||p.online)){const keys=m.kind==='filter'?['gold','crystal']:KEYS;this.intake(m,keys,m.kind==='hopper'?5:2)}
  this.logistics(p.online);
  const pipedPumps=runPipes(this,p);
@@ -160,6 +175,7 @@ export class Factory{
  }
  // A second belt pass makes newly generated items visible to transport immediately.
  for(let bonus=0;bonus<Math.min(5,this.up.logistics);bonus++)this.logistics(p.online);
+ }finally{this.#routingPhase=false}
  for(const m of this.machines)if(['storage','warehouse'].includes(m.kind)){if(m.inventory.ore){this.ore+=m.inventory.ore;m.inventory.ore=0}if(m.inventory.gold){this.gold+=m.inventory.gold;m.inventory.gold=0}if(m.inventory.crystal){this.crystal+=m.inventory.crystal;m.inventory.crystal=0}if(m.inventory.fuel){this.fuel+=m.inventory.fuel;m.inventory.fuel=0}if(m.inventory.oil){this.oil+=m.inventory.oil;m.inventory.oil=0}}
  // Batteries buffer surplus renewable power and support the grid after sundown.
  let spare=Math.max(0,p.base-p.use),deficit=Math.max(0,p.use-p.base);for(const m of this.machines)if(m.kind==='battery'){m.charge=Math.max(0,m.charge||0);if(spare>0){const add=Math.min(25+this.up.grid*5,spare,400+this.up.grid*100-m.charge);m.charge+=add;spare-=add;m.lastAction='Charging · '+m.charge+'/400'}else if(deficit>0){const take=Math.min(25+this.up.grid*5,deficit,m.charge);m.charge-=take;deficit-=take;m.lastAction=take?'Powering grid · '+m.charge+'/400':'Battery empty'}else m.lastAction='Standby · '+m.charge+'/400'}

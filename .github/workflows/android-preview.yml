@@ -13,6 +13,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Check out exact previous factory baseline
+        uses: actions/checkout@v4
+        with:
+          ref: acde3615994387d373d6c8a1198e8df8b3e8709e
+          path: factory-baseline
+          persist-credentials: false
       - name: Verify business logic
         run: |
           node tests/alpha036.test.mjs
@@ -35,6 +41,7 @@ jobs:
           node tests/alpha053.test.mjs
           node tests/alpha054.test.mjs
           node tests/alpha055.test.mjs
+          FACTORY_BASELINE="$PWD/factory-baseline" node tests/alpha056.test.mjs
       - name: Render authored sprite gallery in Chromium
         shell: bash
         run: |
@@ -102,6 +109,16 @@ jobs:
         with:
           name: stress-render-game
           path: ${{ runner.temp }}/stress-render-*
+      - name: Compare exact prior and current factory performance under constrained software Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          FACTORY_BASELINE="$PWD/factory-baseline" PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/factory-render-comparison.cjs
+      - name: Preserve cross-build render comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-render-comparison
+          path: ${{ runner.temp }}/factory-render-comparison.json
       - name: Check out exact previous motion baseline
         uses: actions/checkout@v4
         with:

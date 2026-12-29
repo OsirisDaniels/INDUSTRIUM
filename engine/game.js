@@ -1,8 +1,8 @@
 import {cameraPose,clampPose,cameraView,applyCameraPose,screenToWorld,panPose,pinchPose,followPose,damp,viewNeedsRefresh,createEngineerMotion} from './motion.js?v=0480';
 import {createTerrainSync} from './terrain-sync.js?v=0460';
-import {parseRenderLab,gameStorage,populateRenderFixture,seededCycle,canonicalRenderState,createRenderRecorder} from './render-lab-runtime.js?v=0550';
+import {parseRenderLab,gameStorage,populateRenderFixture,seededCycle,canonicalRenderState,createRenderRecorder} from './render-lab-runtime.js?v=0560';
 import {createFramePump} from './frame-pump.js?v=0460';
-import {runMatchedBenchmark,benchmarkReport} from './matched-benchmark.js?v=0510';
+import {runMatchedBenchmark,benchmarkReport} from './matched-benchmark.js?v=0560';
 import {createSimulationCycle} from './simulation-cycle.js?v=0510';
 import {createProfiler} from './profiler.js?v=0390';
 import {decodeFactorySave} from './save-transfer.js?v=0510';
@@ -27,9 +27,9 @@ import {createMigration} from './migration.js?v=0540';
 import {Dynamics} from './dynamics.js?v=0120';
 import {createOperations} from './operations.js?v=0510';
 import {createPressureDebug} from './pressure-debug.js?v=0530';
-import {isPipe,isValve,validateWaterNetworkSave} from '../js/pipes.js?v=0510';
+import {isPipe,isValve,validateWaterNetworkSave} from '../js/pipes.js?v=0560';
 import {World,W,H,T,COLORS,REGIONS} from '../js/world.js?v=0242';
-import {Factory,PRICES,DEMAND,ROTATABLE_MACHINES,COLORS as MACHINE_COLORS} from '../js/factory.js?v=0510';
+import {Factory,PRICES,DEMAND,ROTATABLE_MACHINES,COLORS as MACHINE_COLORS} from '../js/factory.js?v=0560';
 import {CATALOG,unlocked,unlockHint} from '../js/catalog.js?v=0510';
 
 // Phaser owns the game scene, graphics texture, camera, pointer input and update loop.
