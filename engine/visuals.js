@@ -127,13 +127,32 @@ export function drawMachines(g,factory,time=0,view=null,quality='Balanced'){
   }
  }
 }
+// Render-only cache: validate the complete relevant layout before reusing geometry.
+// Live pressure, buffer, burst and valve state remain on original machine objects.
+export function buildPipeRenderTopology(machines){
+ const {nodes,neighbors}=pipeTopology(machines),pumps=[];
+ if(nodes.length)for(const p of machines)if(isPump(p)){const inlet=pipeInlet(p,nodes);if(inlet)pumps.push([p,inlet])}
+ return {nodes,neighbors,pumps}
+}
+export function createPipeRenderTopologyCache(){
+ let layout=null,records=[],graph=null,hits=0,misses=0;
+ function get(machines){
+  let same=layout===machines&&records.length===machines.length;
+  if(same)for(let i=0;i<machines.length;i++){const m=machines[i],r=records[i];if(m!==r.m||m.kind!==r.kind||m.x!==r.x||m.y!==r.y||m.dir!==r.dir){same=false;break}}
+  if(same){hits++;return graph}
+  misses++;layout=machines;records=machines.map(m=>({m,kind:m.kind,x:m.x,y:m.y,dir:m.dir}));graph=buildPipeRenderTopology(machines);return graph
+ }
+ return {get,get stats(){return {hits,misses}}}
+}
+const pipeRenderCaches=new WeakMap();
+export function pipeRenderCacheStats(factory){return pipeRenderCaches.get(factory)?.stats||{hits:0,misses:0}}
 export function drawPipeLinks(g,factory,camera){
- if(!g)return;g.clear();const {nodes,neighbors}=pipeTopology(factory.machines);if(!nodes.length)return;
+ if(!g)return;g.clear();let cache=pipeRenderCaches.get(factory);if(!cache){cache=createPipeRenderTopologyCache();pipeRenderCaches.set(factory,cache)}const {nodes,neighbors,pumps}=cache.get(factory.machines);if(!nodes.length)return;
  const view=camera?cameraView(camera,4,12):null;
  const visible=n=>!view||(n.x>=view.left&&n.x<=view.right&&n.y>=view.top&&n.y<=view.bottom);
  const line=(a,b)=>{if(!visible(a)&&!visible(b))return;const col=a.pipeBurst||b.pipeBurst?0xff766e:Math.max(a.pipePressure||0,b.pipePressure||0)>=60?0xffc275:isClosedValve(a)||isClosedValve(b)||(isPump(a)&&!pipeAcceptsPump(b,a))?0xb98954:a.pipeWater||b.pipeWater?(isOil(a)?0xe0b65e:isSteam(a)?0xd5c4fa:0x63dafa):(isOil(a)?0x9a8055:isSteam(a)?0x9c8ab6:0x7596a9);g.lineStyle(6,0x102531,.95);g.lineBetween(a.x*4,a.y*4,b.x*4,b.y*4);g.lineStyle(3,col,.95);g.lineBetween(a.x*4,a.y*4,b.x*4,b.y*4)};
  for(const a of nodes){for(const b of neighbors.get(a))if(a.y<b.y||a.y===b.y&&a.x<b.x)line(a,b);if(isOutlet(a))line(a,pipeOutlet(a))}
- for(const p of factory.machines)if(isPump(p)){const a=pipeInlet(p,nodes);if(a){if(sameFluid(p,a))line(p,a);else if(visible(p)||visible(a)){const x=(p.x+a.x)*2,y=(p.y+a.y)*2;g.lineStyle(2,0xff766e,1);g.lineBetween(p.x*4,p.y*4,x+(p.x-a.x),y+(p.y-a.y));g.lineBetween(x+(a.x-p.x),y+(a.y-p.y),a.x*4,a.y*4);g.lineBetween(x-3,y-3,x+3,y+3);g.lineBetween(x+3,y-3,x-3,y+3)}}}
+ for(const [p,a] of pumps){if(a){if(sameFluid(p,a))line(p,a);else if(visible(p)||visible(a)){const x=(p.x+a.x)*2,y=(p.y+a.y)*2;g.lineStyle(2,0xff766e,1);g.lineBetween(p.x*4,p.y*4,x+(p.x-a.x),y+(p.y-a.y));g.lineBetween(x+(a.x-p.x),y+(a.y-p.y),a.x*4,a.y*4);g.lineBetween(x-3,y-3,x+3,y+3);g.lineBetween(x+3,y-3,x-3,y+3)}}}
 }
 export function drawSupportLinks(g,factory,camera){
  if(!g)return;const view=camera?cameraView(camera,4,9):null;

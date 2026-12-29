@@ -1,6 +1,6 @@
 import {cameraPose,clampPose,cameraView,applyCameraPose,screenToWorld,panPose,pinchPose,followPose,damp,viewNeedsRefresh,createEngineerMotion} from './motion.js?v=0480';
 import {createTerrainSync} from './terrain-sync.js?v=0460';
-import {parseRenderLab,gameStorage,populateRenderFixture,seededCycle,canonicalRenderState,createRenderRecorder} from './render-lab-runtime.js?v=0470';
+import {parseRenderLab,gameStorage,populateRenderFixture,seededCycle,canonicalRenderState,createRenderRecorder} from './render-lab-runtime.js?v=0550';
 import {createFramePump} from './frame-pump.js?v=0460';
 import {runMatchedBenchmark,benchmarkReport} from './matched-benchmark.js?v=0510';
 import {createSimulationCycle} from './simulation-cycle.js?v=0510';
@@ -20,7 +20,7 @@ import {createPerformance} from './performance.js?v=0290';
 import {createSound} from './sound.js?v=0231';
 import {createGPUFluidEffects} from './gpu-fluid.js?v=0440';
 import {createTerrainRefraction} from './terrain-refraction.js?v=0520';
-import {paintTerrain,paintedTerrainGrid,drawMachines,drawPipeLinks,drawSupportLinks,drawAtmosphere,drawPlacement,drawMachineRoute} from './visuals.js?v=0520';
+import {paintTerrain,paintedTerrainGrid,pipeRenderCacheStats,drawMachines,drawPipeLinks,drawSupportLinks,drawAtmosphere,drawPlacement,drawMachineRoute} from './visuals.js?v=0550';
 import {createGameShell} from './shell.js?v=0540';
 import {readMenuSave,validMenuSave} from './start-menu.js?v=0540';
 import {createMigration} from './migration.js?v=0540';
@@ -83,15 +83,15 @@ function finishGameCycle(measure){
 function finishRenderLab(){
  if(!renderLab?.active||!renderLab.ending||!labFinalizeReady)return;
  const camera=scene.cameras.main,stats=terrainSync.stats;
- const metrics=renderLab.finish({tier:perfController.name,speed,gpu:gpuRequested?'On':'Off',sprites:spriteMode?'On':'Off',effects:showEffects?'On':'Off',chunks:world.chunked?'On':'Off',weather:factory.weather?'On':'Off',audio:'Off',battery:batterySaver?'On':'Off',structures:structures.enabled?'On':'Off',hybrid:hybrid.enabled?'On':'Off',renderer:game.renderer.type===Phaser.WEBGL?'WebGL':'Canvas',width:camera.width,height:camera.height,zoom:camera.zoom,cameraX:Math.round(camera.midPoint.x*100)/100,cameraY:Math.round(camera.midPoint.y*100)/100,machines:factory.machines.length},stats);
+ const metrics=renderLab.finish({tier:perfController.name,speed,gpu:gpuRequested?'On':'Off',sprites:spriteMode?'On':'Off',effects:showEffects?'On':'Off',chunks:world.chunked?'On':'Off',weather:factory.weather?'On':'Off',audio:'Off',battery:batterySaver?'On':'Off',structures:structures.enabled?'On':'Off',hybrid:hybrid.enabled?'On':'Off',renderer:game.renderer.type===Phaser.WEBGL?'WebGL':'Canvas',width:camera.width,height:camera.height,zoom:camera.zoom,cameraX:Math.round(camera.midPoint.x*100)/100,cameraY:Math.round(camera.midPoint.y*100)/100,machines:factory.machines.length,activeCells:world.grid.reduce((n,t,i)=>n+(!world.blocks[i]&&t!==T.AIR&&![T.STONE,T.METAL,T.GLASS,T.SANDSOIL,T.BASALT,T.ARTIFACT,T.OBSIDIAN].includes(t)),0),activeChunks:world.activeChunks.reduce((n,t)=>n+(t?1:0),0),chunkVisits:world.chunkVisits,chunkSkips:world.chunkSkips,pipeCacheHits:pipeRenderCacheStats(factory).hits,pipeCacheMisses:pipeRenderCacheStats(factory).misses},stats);
  const state=canonicalRenderState({world,factory,dynamics,structures,hybrid,living,intelligence,autonomy,cycle});
  paused=true;invalidateTerrain();refreshButtons();$('labBanner').textContent='Disposable render sample complete';
  postLab('complete',{metrics,state});
 }
 function pumpMeasure(reason,label,fn){
  if(reason==='frame'&&liveFrameMeasure)return liveFrameMeasure(label,fn);
- if(!profiler.active)return fn();
- const start=performanceNow();try{return fn()}finally{const ms=performanceNow()-start;profiler.add(label,ms);asyncMeasured+=ms}
+ if(!profiler.active&&!renderLab?.active)return fn();
+ const start=performanceNow();try{return fn()}finally{const ms=performanceNow()-start;if(profiler.active){profiler.add(label,ms);asyncMeasured+=ms}renderLab?.section(label,ms)}
 }
 livePump=createFramePump({clock:performanceNow,allowed:()=>!paused&&!document.hidden&&speed===1&&terrainSync.enabled&&acc>=liveStep&&liveStep>0&&!renderLab?.ending,
  advance:reason=>pumpMeasure(reason,'Terrain physics',()=>terrainSync.advance(world,true)),
@@ -292,6 +292,7 @@ function saveEngine(silent=false){if(labConfig)return true;if(!factoryStarted){i
 function newWorld(seed,options={}){resetTerrainProfile();buildCell=null;refreshBuildControls();const creative=options.creative??factory.creative,weather=options.weather??factory.weather;factoryStarted=true;world.generate(seed);factory.load({creative,weather});operations?.resetOverview();dynamics.reset();living.reset();intelligence.reset();autonomy.reset();player.spawn();core.reset();hybrid.reset();structures.reset();resetPresentation();world.dirty=true;saveEngine(true);renderTerrain();renderMachines();status();operations?.render();migration?.render();coreUI?.render();shell?.refreshCatalog();shell?.updateMenu();notice('New planet ready · Seed '+world.seed)}
 function travel(x,y,recordVisit=true){if(!scene)return;const c=scene.cameras.main;targetZoom=c.zoom;applyCameraPose(c,clampPose({...cameraPose(c),x:x*SCALE,y:y*SCALE}));lastMachineView=null;lastEffectsView=null;status(recordVisit)}
 function loadEngine(){resetTerrainProfile();try{const s=JSON.parse(storage.getItem(KEY));if(!validMenuSave(s,{legacy:true}))return false;validateWaterNetworkSave(s.factory?.m||s.factory?.machines||[],s.grid);if(!world.import(s.grid))return false;buildCell=null;refreshBuildControls();world.seed=s.seed||0;factory.load(s.factory||{});operations?.resetOverview();dynamics.restore(s.environment);living.restore(s.living);intelligence.restore(s.intelligence);autonomy.restore(s.autonomy);player.restore(s.player);core.reset();hybrid.reset();structures.restore(s.structures);resetPresentation();$('structureToggle').textContent=structures.enabled?'Structures On':'Structures Off';$('structureToggle').classList.toggle('active',structures.enabled);factoryStarted=true;return true}catch(e){return false}}
+function labSection(label,fn){if(!renderLab?.active)return fn();const t=performanceNow();try{return fn()}finally{renderLab.section(label,performanceNow()-t)}}
 function renderTerrain(time=worldTime){renderLab?.draw('terrain');gpuFluid?.sync();if(paintTerrain(texture,world,time,!batterySaver))refraction?.sync()}
 function drawMiniMap(force=false){
  if(!miniOpen||!scene||!texture||(!force&&worldTime-lastMini<800))return;lastMini=worldTime;
@@ -302,7 +303,7 @@ function drawMiniMap(force=false){
  const camera=scene.cameras.main,v=cameraView(camera,SCALE),left=Math.max(0,v.left),top=Math.max(0,v.top),ww=Math.max(0,Math.min(W,v.right)-left),hh=Math.max(0,Math.min(H,v.bottom)-top);
  ctx.strokeStyle='#8ef4cf';ctx.lineWidth=1.4;ctx.strokeRect(left+.5,top+.5,ww,hh);
 }
-function renderMachines(time=0){if(scene)lastMachineView=cameraView(scene.cameras.main);drawPipeLinks(pipeGraphics,factory,scene?.cameras.main);drawSupportLinks(pipeGraphics,factory,scene?.cameras.main);if(spriteMode&&industrialSprites){buildGraphics?.setVisible(false);industrialSprites.draw(time,scene?.cameras.main,perfController.name);renderLab?.draw('machines',industrialSprites.count());return}buildGraphics?.setVisible(true);const cam=scene?.cameras.main,view=cam?cameraView(cam,SCALE):null;drawMachines(buildGraphics,factory,time,view,perfController.name);renderLab?.draw('machines',0)}
+function renderMachines(time=0){if(scene)lastMachineView=cameraView(scene.cameras.main);labSection('Pipe links',()=>drawPipeLinks(pipeGraphics,factory,scene?.cameras.main));drawSupportLinks(pipeGraphics,factory,scene?.cameras.main);if(spriteMode&&industrialSprites){buildGraphics?.setVisible(false);industrialSprites.draw(time,scene?.cameras.main,perfController.name);renderLab?.draw('machines',industrialSprites.count());return}buildGraphics?.setVisible(true);const cam=scene?.cameras.main,view=cam?cameraView(cam,SCALE):null;drawMachines(buildGraphics,factory,time,view,perfController.name);renderLab?.draw('machines',0)}
 function renderEffects(time){if(scene)lastEffectsView=cameraView(scene.cameras.main);renderLab?.draw('effects');drawAtmosphere(fxGraphics,world,time,showEffects,showGrid,scene?.cameras.main.zoom||1,factory.weather?living.weather:[]);if(hybridGraphics){if(showEffects&&hybrid.enabled)hybrid.draw(hybridGraphics,time,hybrid.detail==='auto'?perfController.name:hybrid.detail,factory.weather?living.weather:[],scene?.cameras.main);else hybridGraphics.clear()}if(structureGraphics){if(showEffects&&structures.enabled)structures.draw(structureGraphics,scene?.cameras.main,hybrid.detail);else structureGraphics.clear()}if(ambienceGraphics)ambienceGraphics.clear()}
 function worldPoint(pointer){const p=screenToWorld(cameraPose(scene.cameras.main),pointer.x,pointer.y);return{x:Math.floor(p.x/SCALE),y:Math.floor(p.y/SCALE)}}
 function refreshBuildControls(){
@@ -465,7 +466,7 @@ function startPhaser(){
     }else{previewGraphics?.clear();$('previewHint').hidden=true}
    }
    if(renderLab&&!renderLab.active&&!renderLab.finished&&labWarmUntil&&performanceNow()>=labWarmUntil){paused=false;acc=0;terrainSync.enable(labConfig.mode==='worker');renderLab.start();refreshButtons();syncWorkerUI();$('labBanner').textContent='Disposable · '+labConfig.load+' · '+labConfig.mode;postLab('progress',{ticks:0})}
-   if(paused){const view=cameraView(camera);if(viewNeedsRefresh(lastMachineView,view,32)||(time-lastMachinesAt>=33&&viewNeedsRefresh(lastMachineView,view,16))){renderMachines(time);lastMachinesAt=time}if(time-lastEffectsAt>=65&&viewNeedsRefresh(lastEffectsView,view,24)){renderEffects(time);lastEffectsAt=time}stopProfile('Stopped when game paused');return}
+   if(paused){const view=cameraView(camera);if(viewNeedsRefresh(lastMachineView,view,32)||(time-lastMachinesAt>=33&&viewNeedsRefresh(lastMachineView,view,16))){labSection('Machine render prep',()=>renderMachines(time));lastMachinesAt=time}if(time-lastEffectsAt>=65&&viewNeedsRefresh(lastEffectsView,view,24)){labSection('Effect render prep',()=>renderEffects(time));lastEffectsAt=time}stopProfile('Stopped when game paused');return}
    const keyLeft=this.keys?.A?.isDown||this.keys?.LEFT?.isDown,keyRight=this.keys?.D?.isDown||this.keys?.RIGHT?.isDown;
    player.setInput(mode==='walk'?(joyAxis+(keyRight?1:0)-(keyLeft?1:0)):0);
    if(mode==='walk'&&(this.keys?.W?.isDown||this.keys?.UP?.isDown||this.keys?.SPACE?.isDown)&&player.grounded)player.jump();
@@ -475,14 +476,14 @@ function startPhaser(){
    acc=Math.min(acc+Math.min(delta,100),200);
    const cfg=perfController.config(batterySaver),step=cfg.simStep;let count=0;
    let measured=queuedMeasured;
-   const timed=(label,start)=>{if(profiler.active){const ms=performanceNow()-start;profiler.add(label,ms);measured+=ms}};
-   const measure=(label,fn)=>{const t=profiler.active?performanceNow():0;const result=fn();timed(label,t);return result};
+   const timed=(label,start)=>{if(profiler.active||renderLab?.active){const ms=performanceNow()-start;if(profiler.active){profiler.add(label,ms);measured+=ms}renderLab?.section(label,ms)}};
+   const measure=(label,fn)=>{const t=profiler.active||renderLab?.active?performanceNow():0;const result=fn();timed(label,t);return result};
    const simStart=performanceNow();
    if(speed===1&&terrainSync.enabled&&!document.hidden){liveStep=step;liveFrameMeasure=measure;try{livePump.beginFrame({steps:cfg.steps,budget:12,wall:14,wake:true})}finally{liveFrameMeasure=null}}
    else{livePump.invalidate();while(acc>=step&&count<cfg.steps&&performanceNow()-simStart<12&&!renderLab?.ending){
     let started=false,waiting=false;
     for(let s=0;s<speed;s++){
-     const t=profiler.active?performanceNow():0;
+     const t=profiler.active||renderLab?.active?performanceNow():0;
      const outcome=terrainSync.advance(world,speed===1&&!document.hidden);timed('Terrain physics',t);
      if(outcome==='waiting'){waiting=true;break}
      if(!started){acc-=step;count++;started=true}
@@ -495,9 +496,9 @@ function startPhaser(){
    const renderStart=performanceNow(),view=cameraView(camera),finalLab=!!renderLab?.ending;
    // Each expensive layer has its own cadence; camera motion refreshes only
    // camera-culled layers before their padding is exhausted.
-   if(finalLab||(world.dirty&&time-lastTerrainAt>=cfg.terrainMs)){renderTerrain(time);lastTerrainAt=time}
-   if(finalLab||time-lastMachinesAt>=cfg.machineMs||viewNeedsRefresh(lastMachineView,view,32)||(time-lastMachinesAt>=33&&viewNeedsRefresh(lastMachineView,view,16))){renderMachines(time);lastMachinesAt=time}
-   if(finalLab||time-lastEffectsAt>=cfg.fxMs||(time-lastEffectsAt>=65&&viewNeedsRefresh(lastEffectsView,view,24))){renderEffects(time);lastEffectsAt=time}
+   if(finalLab||(world.dirty&&time-lastTerrainAt>=cfg.terrainMs)){labSection('Terrain render prep',()=>renderTerrain(time));lastTerrainAt=time}
+   if(finalLab||time-lastMachinesAt>=cfg.machineMs||viewNeedsRefresh(lastMachineView,view,32)||(time-lastMachinesAt>=33&&viewNeedsRefresh(lastMachineView,view,16))){labSection('Machine render prep',()=>renderMachines(time));lastMachinesAt=time}
+   if(finalLab||time-lastEffectsAt>=cfg.fxMs||(time-lastEffectsAt>=65&&viewNeedsRefresh(lastEffectsView,view,24))){labSection('Effect render prep',()=>renderEffects(time));lastEffectsAt=time}
    if(time-lastHud>=cfg.hudMs){status();if(coreUI?.open&&time-lastCoreRender>4300){coreUI.render();lastCoreRender=time}lastHud=time}
    if(time-lastFrame>=65){drawMiniMap();sound.step({weather:living.getWeather(player.x),machines:factory.machines.length,nearbyKinds:factory.machines.filter(m=>Math.abs(m.x-player.x)<28&&Math.abs(m.y-player.y)<28&&!m.autoHold&&!m.safetyHold).map(m=>m.kind),moving:player.moving,hot:dynamics.heatPeak>150,now:time});lastFrame=time}
    renderCost=performanceNow()-renderStart;

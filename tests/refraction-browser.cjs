@@ -51,7 +51,7 @@ const KEY='industrium-terrain-refraction-052', SAVE='industrium-phaser-engine-v1
  const standby=async(page)=>{await waitState(page,/Standby/i);assert(await page.evaluate(k=>!window.__refractionGame.scene.getScene('FactoryWorld').children.list.some(o=>o.texture?.key===k&&o.visible),KEY),'standby must hide overlay')};
  // Capture the actual renderer framebuffer during its postrender event, before the browser clears WebGL backbuffer.
  // This one-shot diagnostic is test-only; no readback is added to the game runtime.
- const capture=page=>page.evaluate(async k=>{const {paintedTerrainGrid}=await import('/engine/visuals.js?v=0520');return new Promise(resolve=>{const game=window.__refractionGame;game.events.once('postrender',()=>{
+ const capture=page=>page.evaluate(async k=>{const {paintedTerrainGrid}=await import('/engine/visuals.js?v=0550');return new Promise(resolve=>{const game=window.__refractionGame;game.events.once('postrender',()=>{
   const scene=game.scene.getScene('FactoryWorld'),c=scene.cameras.main,canvas=game.canvas;
   const sprites=scene.children.list.filter(o=>o.visible&&(o.texture?.key==='engineer-043'||/^industrium-industrial-/.test(o.texture?.key||''))).map(o=>({key:o.texture.key,x:o.x,y:o.y,w:o.displayWidth,h:o.displayHeight,originX:o.originX,originY:o.originY}));
   const atlas=scene.textures.exists(k)?scene.textures.get(k).getSourceImage():null,terrain=scene.textures.get('planet-terrain').getSourceImage();
