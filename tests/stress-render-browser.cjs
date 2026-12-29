@@ -51,7 +51,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  await lab.locator('#stressRun').tap();await lab.locator('#sampleFrame').waitFor();await lab.locator('#cancel').tap();await lab.waitForFunction(()=>!document.getElementById('stressRun').disabled);assert.match(await lab.locator('#status').textContent(),/Cancelled/);assert.equal(await lab.locator('#sampleFrame').count(),0);assert.deepEqual(await storage(),before);assert.deepEqual(await lab.evaluate(()=>window.testStorageCalls),[]);
  // Isolated CPU layout-preparation comparison, no rendering/GPU/device performance claim.
  const micro=await lab.evaluate(async()=>{
-  const [{World},{Factory},{populateRenderFixture},{buildPipeRenderTopology,createPipeRenderTopologyCache}]=await Promise.all([import('../js/world.js?v=0570'),import('../js/factory.js'),import('./render-lab-runtime.js?v=0580'),import('./visuals.js?v=0580')]);
+  const [{World},{Factory},{populateRenderFixture},{buildPipeRenderTopology,createPipeRenderTopologyCache}]=await Promise.all([import('../js/world.js?v=0570'),import('../js/factory.js'),import('./render-lab-runtime.js?v=0590'),import('./visuals.js?v=0580')]);
   const world=new World(),factory=new Factory(world),count=populateRenderFixture(world,factory,'stress'),machines=factory.machines,cache=createPipeRenderTopologyCache();
   const point=m=>m?[m.kind,m.x,m.y,m.dir||0]:null,signature=t=>JSON.stringify({nodes:t.nodes.map(point),neighbors:t.nodes.map(n=>[point(n),(t.neighbors.get(n)||[]).map(point)]),pumps:t.pumps.map(([p,n])=>[point(p),point(n)])});
   const canonical=buildPipeRenderTopology(machines),expected=signature(canonical);if(signature(cache.get(machines))!==expected)throw Error('Cached topology differs on stress fixture');

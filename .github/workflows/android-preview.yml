@@ -31,6 +31,12 @@ jobs:
           ref: b6d11211d3fab29223dff1b42f7a0d7d8412f2f4
           path: paint-baseline
           persist-credentials: false
+      - name: Check out exact previous clock baseline
+        uses: actions/checkout@v4
+        with:
+          ref: 2bf719929d9a84a57bf55c553eeddad2d82b19ed
+          path: pace-baseline
+          persist-credentials: false
       - name: Verify business logic
         run: |
           node tests/alpha036.test.mjs
@@ -56,6 +62,7 @@ jobs:
           FACTORY_BASELINE="$PWD/factory-baseline" node tests/alpha056.test.mjs
           TERRAIN_BASELINE="$PWD/terrain-baseline" node tests/alpha057.test.mjs
           PAINT_BASELINE="$PWD/paint-baseline" node tests/alpha058.test.mjs
+          node tests/alpha059.test.mjs
       - name: Render authored sprite gallery in Chromium
         shell: bash
         run: |
@@ -123,16 +130,26 @@ jobs:
         with:
           name: stress-render-game
           path: ${{ runner.temp }}/stress-render-*
-      - name: Compare exact prior and current terrain painting under constrained software Chromium
+      - name: Compare exact prior and current rendering and simulation under constrained software Chromium
         shell: bash
         run: |
           set -euo pipefail
-          RENDER_BASELINE="$PWD/paint-baseline" PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/factory-render-comparison.cjs
+          RENDER_BASELINE="$PWD/pace-baseline" PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/factory-render-comparison.cjs
       - name: Preserve cross-build render comparison
         uses: actions/upload-artifact@v4
         with:
           name: factory-render-comparison
           path: ${{ runner.temp }}/factory-render-comparison.json
+      - name: Compare actual fast-forward pacing and clock preference in phone entry
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACE_BASELINE="$PWD/pace-baseline" PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/pacing-browser.cjs
+      - name: Preserve fast-forward pacing diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: pace-comparison
+          path: ${{ runner.temp }}/pace-comparison.json
       - name: Check out exact previous motion baseline
         uses: actions/checkout@v4
         with:

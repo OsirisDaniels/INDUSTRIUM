@@ -1,4 +1,5 @@
 // Alpha 0.17: adaptive frame budgeting and live performance telemetry.
+import {STABLE_STEP_MS} from './simulation-clock.js?v=0590';
 // Measures JS workload and elapsed time between frames. Never modifies saved world data.
 export function createPerformance(touchFirst=false){
  const initialTier=touchFirst?1:0;
@@ -9,6 +10,7 @@ export function createPerformance(touchFirst=false){
   {name:'Fast',simStep:65,terrainMs:190,machineMs:280,fxMs:480,hudMs:900,steps:1},
   {name:'Ultra',simStep:85,terrainMs:260,machineMs:380,fxMs:900,hudMs:1100,steps:1}
  ];
+ const stableLevels=levels.map(level=>({...level,simStep:STABLE_STEP_MS,steps:2}));
  function report(work,simulation,graphics,now,elapsed){
   if(!Number.isFinite(work))return;
   avg=avg*.92+work*.08;sim=sim*.86+simulation*.14;render=render*.86+graphics*.14;frames++;
@@ -18,7 +20,7 @@ export function createPerformance(touchFirst=false){
   if(slow>25&&tier<3){tier++;slow=0;lastAdjust=now}
   if(fast>240&&tier>initialTier&&now-lastAdjust>=8000){tier--;fast=0;lastAdjust=now}
  }
- function config(battery){return levels[battery?Math.max(2,tier):tier]}
+ function config(battery,stable=false){return battery?levels[Math.max(2,tier)]:stable?stableLevels[tier]:levels[tier]}
  function setMode(v){quality=['auto','full','balanced','fast','ultra'].includes(v)?v:'auto';tier=quality==='auto'?initialTier:['full','balanced','fast','ultra'].indexOf(quality);slow=0;fast=0}
  return{report,config,setMode,get mode(){return quality},get tier(){return tier},get name(){return levels[tier].name},get stats(){return{work:avg,simulation:sim,graphics:render,frames,tier}}};
 }
