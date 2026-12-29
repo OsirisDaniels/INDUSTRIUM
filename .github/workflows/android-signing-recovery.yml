@@ -1,0 +1,37 @@
+name: Android signing recovery check
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  prove-key:
+    if: github.repository == 'OsirisDaniels/INDUSTRIUM' && github.ref == 'refs/heads/main' && github.actor == 'OsirisDaniels'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: android-release-signing
+    steps:
+      - name: Verify original dedicated signing key and proof of possession
+        shell: bash
+        env:
+          INDUSTRIUM_RECOVERY_KEY_B64: ${{ secrets.INDUSTRIUM_ANDROID_KEYSTORE_B64 }}
+          INDUSTRIUM_RECOVERY_PASSWORD: ${{ secrets.INDUSTRIUM_ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          set +x
+          set -euo pipefail
+          umask 077
+          test -n "$INDUSTRIUM_RECOVERY_KEY_B64"
+          test -n "$INDUSTRIUM_RECOVERY_PASSWORD"
+          work=$(mktemp -d "$RUNNER_TEMP/industrium-signer.XXXXXX")
+          trap 'rm -rf -- "$work"' EXIT
+          printf '%s' "$INDUSTRIUM_RECOVERY_KEY_B64" | base64 --decode > "$work/key.p12"
+          unset INDUSTRIUM_RECOVERY_KEY_B64
+          expected='289db75a0ff4ac760863b507b1641dce08f300e6ef6893467fef79ed54d0a7a6'
+          keytool -exportcert -storetype PKCS12 -keystore "$work/key.p12" -alias industrium -storepass:env INDUSTRIUM_RECOVERY_PASSWORD > "$work/public.der"
+          actual=$(sha256sum "$work/public.der" | cut -d' ' -f1)
+          test "$actual" = "$expected"
+          keytool -certreq -storetype PKCS12 -keystore "$work/key.p12" -alias industrium -storepass:env INDUSTRIUM_RECOVERY_PASSWORD -keypass:env INDUSTRIUM_RECOVERY_PASSWORD -dname "CN=INDUSTRIUM-recovery-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" -file "$work/challenge.csr"
+          unset INDUSTRIUM_RECOVERY_PASSWORD
+          openssl req -in "$work/challenge.csr" -noout -verify
+          openssl req -in "$work/challenge.csr" -noout -pubkey > "$work/challenge.pub"
+          openssl x509 -inform DER -in "$work/public.der" -noout -pubkey > "$work/certificate.pub"
+          cmp -s "$work/challenge.pub" "$work/certificate.pub"
+          printf 'Verified possession of dedicated INDUSTRIUM Android signing key; SHA256 certificate: %s\n' "$actual"
