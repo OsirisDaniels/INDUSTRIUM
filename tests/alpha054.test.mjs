@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {World,W,H,T} from '../js/world.js';
+import {Factory} from '../js/factory.js';
+import {readMenuSave,validMenuSave,saveSummary} from '../engine/start-menu.js';
+const key='industrium-phaser-engine-v1',data=new Map(),storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+assert.deepEqual(readMenuSave(storage,key),{exists:false,valid:false,summary:null});assert.equal(data.size,0);
+data.set(key,'not JSON');assert.equal(readMenuSave(storage,key).valid,false);assert.equal(data.get(key),'not JSON');
+const w=new World(),f=new Factory(w);f.credits=1234;f.creative=false;f.cycle=17;f.claimed=['a'];w.set(5,5,T.ORE);
+const raw=JSON.stringify({seed:42,grid:Array.from(w.grid),factory:f.serialize(),savedAt:1700000000000});data.set(key,raw);
+const info=readMenuSave(storage,key);assert(info.valid);assert.equal(info.summary.credits,1234);assert.equal(info.summary.mode,'Career');assert.equal(info.summary.cycle,17);assert.equal(info.summary.contracts,1);assert.equal(data.get(key),raw);
+const old={grid:Array(160*120).fill(0),factory:{machines:[],money:999,creative:true}};assert.equal(validMenuSave(old),false);assert(validMenuSave(old,{legacy:true}));assert.equal(saveSummary(old).mode,'Creative');assert.equal(saveSummary(old).date,'Date unavailable');
+const bad=JSON.parse(raw);bad.grid[4]=999;assert.equal(validMenuSave(bad),false);bad.grid[4]=0;bad.factory.m=[{kind:'steamtank',x:30,y:30,pipeWater:33}];assert.equal(validMenuSave(bad),false);
+console.log('Build 0.54 menu durable save eligibility, metadata, legacy save, invalid/corrupt detection and read-only storage passed');

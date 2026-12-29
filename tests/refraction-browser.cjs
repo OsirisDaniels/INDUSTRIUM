@@ -33,7 +33,7 @@ const KEY='industrium-terrain-refraction-052', SAVE='industrium-phaser-engine-v1
   await page.locator('#menuResume').tap();await page.locator('#pause').tap();
   assert.equal(await page.locator('#pause').textContent(),'Resume');
   await page.locator('#home').tap();await page.waitForTimeout(250);
-  await page.locator('#menuOpen').tap();await page.locator('[data-menu-action=settings]').tap();await page.locator('#pause').tap();assert.equal(await page.locator('#pause').textContent(),'Resume');
+  await page.locator('#menuOpen').tap();await page.locator('[data-menu-action=settings]').tap();await page.locator('#menuPlay').tap();await page.locator('#pause').tap();assert.equal(await page.locator('#pause').textContent(),'Resume');
   const group=page.locator('details').filter({has:page.locator('summary',{hasText:'Graphics and performance'})});
   if(!await group.evaluate(el=>el.open))await group.locator('summary').tap();
   const toggle=page.locator('#refractionToggle'),status=page.locator('#refractionStatus');

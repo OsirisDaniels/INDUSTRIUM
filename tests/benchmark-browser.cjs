@@ -10,7 +10,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  try{
  const ctx=await browser.newContext({viewport:{width:360,height:800},hasTouch:true,isMobile:true,deviceScaleFactor:1}),page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port+'/engine/index.html');await page.locator('#viewport canvas').waitFor({timeout:25000});await page.waitForFunction(()=>document.getElementById('loading').classList.contains('hide'));
- await page.locator('#menuResume').tap();await page.locator('#menuOpen').tap();await page.locator('[data-menu-action=settings]').tap();
+ if(await page.locator('#menuResume').isDisabled()){await page.locator('[data-menu-action=new]').tap();await page.locator('#worldSeed').fill('42');await page.locator('#newWorldConfirm').tap()}else await page.locator('#menuResume').tap();await page.locator('#menuOpen').tap();await page.locator('[data-menu-action=settings]').tap();await page.locator('#menuPlay').tap();
  const group=page.locator('details').filter({has:page.locator('summary',{hasText:'Diagnostics'})});if(!await group.evaluate(el=>el.open))await group.locator('summary').tap();
  await page.locator('#pause').tap();assert.equal(await page.locator('#pause').textContent(),'Resume');assert.equal(await page.locator('#workerToggle').textContent(),'Worker Off');
  const saved=()=>page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));const data=JSON.parse(localStorage.getItem('industrium-phaser-engine-v1'));delete data.savedAt;return data});

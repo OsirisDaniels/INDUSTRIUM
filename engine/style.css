@@ -293,3 +293,59 @@ body:has(.gameSheet:not([hidden])) :is(.cameraRail,.joyPad,.jumpBtn) {
 .rivalRow.yourFactory{border-color:#78ba8c;background:#204439}
 .newsList{display:grid;gap:10px;margin:0;padding:0;list-style:none}.newsList li{border-left:3px solid #7ebfa1;padding-left:8px;display:grid;gap:4px}.newsList small{line-height:1.4;color:#b4c9c6}
 @media(max-width:620px){[data-section="industry"]>.tabs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Build 0.54: dedicated start experience. No world layout changes. */
+#mainMenu.menuBackdrop{background:radial-gradient(ellipse at 62% 0%,#204448ed 0%,#0b1823f5 55%,#061019fa 100%);padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));place-items:safe center;overscroll-behavior:contain}
+#mainMenu .menuPanel{width:min(100%,610px);padding:clamp(12px,3vw,24px);max-height:none;overflow:visible;border-radius:20px;border:1px solid #42616a;background:linear-gradient(145deg,#152b34,#101d29 80%);box-shadow:0 26px 70px #02070be0,inset 0 1px #90c6b31a;display:grid;gap:12px;min-width:0}
+#mainMenu .menuTop{gap:10px}
+#mainMenu .menuTop button{width:44px;height:44px;color:#e1eee8;background:#172e38;border:1px solid #42636a;border-radius:10px}
+#mainMenu .menuBuild{display:flex;align-items:center;gap:8px;color:#bfcbca;font:600 12px system-ui;letter-spacing:.04em}
+#mainMenu .menuLamp{width:8px;height:8px;border-radius:50%;background:#e4bb77;box-shadow:0 0 10px #e4bb7766}
+#mainMenu .menuHero{position:relative;isolation:isolate;display:flex;align-items:flex-end;overflow:hidden;min-height:clamp(95px,26vw,160px);padding:17px 10px;border-radius:12px;border:1px solid #35525b;background:#142832}
+#mainMenu .menuLandscape{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+#mainMenu .menuHero h1{font-size:clamp(27px,8.7vw,56px);line-height:1.1;letter-spacing:.055em;margin:0;color:#eff6ef;background:none;-webkit-text-fill-color:currentColor;text-shadow:0 2px 16px #071118;overflow-wrap:normal;max-width:100%;font-weight:850}
+#mainMenu .menuSaveCard{padding:clamp(10px,3vw,17px);border-radius:13px;background:#0c1d27;border:1px solid #39555d;min-width:0}
+#mainMenu .menuSaveHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#mainMenu .menuSectionLabel{font-size:10px;letter-spacing:.12em;font-weight:800;color:#9aafa9}
+#mainMenu .menuMode{font-size:11px;color:#f1d6a1;background:#302d25;border:1px solid #66583c;border-radius:6px;padding:4px 7px;overflow-wrap:anywhere}
+#mainMenu .menuSaveNote{font-size:13px;line-height:1.45;color:#e0e9e4;margin:9px 0 3px;overflow-wrap:anywhere}
+#mainMenu .menuSavedAt{display:block;font-size:11px;min-height:0;color:#afc2bd;overflow-wrap:anywhere}
+#mainMenu .menuSavedAt:empty{display:none}
+#mainMenu .menuStats{margin:12px 0;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#mainMenu .menuStats>div{gap:4px;border:1px solid #294752;border-radius:8px;padding:8px;background:#142832;min-width:0}
+#mainMenu .menuStats small{font-size:10px;color:#a8bdba;letter-spacing:0}
+#mainMenu .menuStats strong{font-size:14px;line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#mainMenu button,#newWorldDialog button,#newWorldDialog select,#newWorldDialog input[type=number]{min-height:44px}
+#mainMenu .menuContinue{font-weight:800;letter-spacing:.01em;min-height:48px;background:linear-gradient(110deg,#e9c480,#d5a45b);border:1px solid #f4d6a4;color:#181d20;text-align:center}
+#mainMenu .menuContinue:disabled{opacity:1;background:#22353c;border:1px solid #42565b;color:#b1bfbd;box-shadow:none}
+#mainMenu .menuTop button:disabled{opacity:.5}
+#mainMenu .menuActions{margin:0;gap:7px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#mainMenu .menuActions button{border-radius:10px;background:#172f39;color:#e2ede8;border:1px solid #3d5a61;font-size:13px;font-weight:620;text-align:left;padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+#mainMenu .menuActions button:not(:disabled):active{background:#2c514c;border-color:#91bca7}
+#mainMenu .menuActions .menuNew{grid-column:1/-1;display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:8px;background:#29483f;border-color:#799d86;color:#dff7e7;font-weight:800}
+#mainMenu .menuActions .menuNew span:first-child,#mainMenu .menuActions .menuNew span:last-child{font-size:19px;color:#b9ddb8;line-height:1}
+#mainMenu :is(button):focus-visible,#newWorldDialog :is(button,select,input):focus-visible{outline:2px solid #f4d6a4;outline-offset:2px}
+#newWorldDialog .newWorldPanel{border-radius:15px;background:#132630;border-color:#52686a;padding:clamp(16px,4vw,24px);width:min(100%,460px);max-height:calc(100dvh - 38px);box-shadow:0 18px 60px #000b}
+#newWorldDialog h2{margin:10px 0 8px}
+#newWorldDialog .newSeedRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#newWorldDialog select{width:100%;min-width:0;border:1px solid #45626a;border-radius:9px;padding:10px;background:#0c1c26;color:#e0eee8;font:inherit}
+#newWorldDialog .newWeather{display:flex;align-items:center;min-height:44px;gap:9px;font-size:13px;color:#dfebe6}
+#newWorldDialog .newWeather input{width:20px;height:20px}
+#newWorldDialog .newWorldWarning{border-left:3px solid #e7bb75;background:#392d25;padding:10px;color:#f4d6a4;font-size:12px;line-height:1.45;margin:8px 0 12px}
+#newWorldDialog #newWorldConfirm{background:#ddbb80;color:#172021;border:1px solid #eccf9d}
+.sheetHeaderActions{display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:flex-end;min-width:0}
+#menuReturn{min-height:40px;white-space:nowrap}
+@media(min-width:520px){#mainMenu .menuStats{grid-template-columns:repeat(4,minmax(0,1fr))}#mainMenu .menuHero{padding:22px}#mainMenu .menuActions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:350px){#mainMenu .menuPanel{padding:11px;gap:8px}#mainMenu .menuHero{padding-inline:8px}#mainMenu .menuHero h1{font-size:clamp(25px,8.2vw,30px)}#mainMenu .menuActions button{padding:8px 10px}#newWorldDialog .newSeedRow{grid-template-columns:1fr}}
+@media(max-height:650px){#mainMenu.menuBackdrop{place-items:start center}#mainMenu .menuPanel{gap:8px}#mainMenu .menuHero{min-height:80px}}
+
+/* A menu-launched sheet is modal to the paused world, but remains touch-scrollable. */
+body[data-menu-panel] :is(#viewport,.gameHud,.gameDock,.commandDeck,.cameraRail,.touchControls,.playerHud,.miniMapPanel){pointer-events:none!important}
+body[data-menu-panel] .gameSheet{pointer-events:auto}
+body[data-menu-panel] .gameSheet #menuReturn:not([hidden]){display:inline-flex;align-items:center}
+body[data-menu-panel] #viewport{filter:brightness(.7)}
+
+#menuPlay{min-height:40px;background:#285849;border-color:#739e89;color:#e0f4e8}
+body[data-menu-panel] .sheetHeader{align-items:flex-start;flex-wrap:wrap}
+body[data-menu-panel] .sheetHeader h2{flex:1 1 100%;margin-bottom:2px}
+body[data-menu-panel] .sheetHeaderActions{flex:1 1 100%;justify-content:space-between}

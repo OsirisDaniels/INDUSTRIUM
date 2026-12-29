@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#080f19"><title>INDUSTRIUM | Industrial Evolution</title><link rel="stylesheet" href="./style.css?v=0380"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#080f19"><title>INDUSTRIUM</title><link rel="stylesheet" href="./style.css?v=0540"></head>
 <body>
 <div id="labBanner" hidden style="position:fixed;top:74px;left:50%;transform:translateX(-50%);z-index:12;background:#10222d;border:1px solid #6bbdc4;border-radius:7px;padding:4px 8px;font-size:11px;color:#dcf6f4;pointer-events:none;white-space:nowrap">Disposable render lab</div>
 <style>body[data-render-lab] :is(.gameHud,.gameDock,.gameSheet,.cameraRail,.touchControls,.playerHud,.miniMapPanel){pointer-events:none!important}</style>
 <div id="viewport" aria-label="Interactive Phaser world"><div id="loading">INITIALISING PLANETARY SIMULATION</div></div>
 <header class="gameHud">
  <div class="hudBar">
-  <div class="brand"><strong>INDUSTRIUM</strong><small>ALPHA 0.53</small></div>
+  <div class="brand"><strong>INDUSTRIUM</strong><small>Build 0.54</small></div>
   <div class="status" aria-label="Factory status"><span id="credits">Credits $0</span><span id="power">Power 0 / 0</span><span id="machines">0 machines</span></div>
   <div class="hudActions"><button id="coreOpen" type="button" aria-label="Open factory assistant">CORE</button><button id="pause" type="button">Pause</button><button id="menuOpen" type="button" aria-label="Open game menu">Menu</button></div>
  </div>
@@ -30,7 +30,7 @@
  </nav>
 </div>
 <section id="gameSheet" class="gameSheet" hidden aria-label="Game tools">
- <div class="sheetHeader"><h2 id="sheetTitle">Controls</h2><button id="sheetClose" class="closeButton">Close ×</button></div>
+ <div class="sheetHeader"><h2 id="sheetTitle">Controls</h2><div class="sheetHeaderActions"><button id="menuReturn" class="closeButton" type="button" hidden aria-label="Return to main menu">‹ Menu</button><button id="menuPlay" class="closeButton" type="button" hidden>Resume factory</button><button id="sheetClose" class="closeButton">Close ×</button></div></div>
  <div class="sheetBody">
   <section data-section="build" hidden><input id="machineSearch" class="search" type="search" placeholder="Search machines" aria-label="Search machines"><div id="machineFilters" class="filterTabs"></div><div class="catalogMeta"><span id="buildCount" class="muted"></span><label><input id="showLocked" type="checkbox"> Show locked</label></div><div id="factoryTools" class="tools machineGrid"></div></section>
   <section data-section="terrain" hidden><div class="terrainActions"><button id="paint" type="button">Excavate</button><span id="terrainHint" class="help">Creative mode unlocks material brushes.</span></div><div class="brushControl"><label for="brushSize">Brush size</label><input id="brushSize" type="range" min="1" max="10" value="3"><span id="brushLabel">3 px</span></div><div id="materials" class="tools materialGrid"></div></section>
@@ -40,9 +40,39 @@
   <section data-section="guide" hidden><p class="help">From a handful of grains to a working industrial civilisation. Here's how it all comes together.</p><div id="guideSteps" class="guideSteps"></div></section>
  </div>
 </section>
-<div id="mainMenu" class="menuBackdrop">
- <div class="menuPanel"><div class="menuTop"><span class="eyebrow">ALPHA 0.53 PRESSURE DIAGNOSTICS PREVIEW</span><button id="menuClose" aria-label="Close menu">×</button></div><h1>INDUSTRIUM</h1><div class="menuStats"><div><small>FACTORY CAPITAL</small><strong id="menuCredits">$0</strong></div><div><small>INDUSTRY</small><strong id="menuMachines">0 machines</strong></div><div><small>PROGRESS</small><strong id="menuProgress">0 contracts</strong></div><div><small>PLANET</small><strong id="menuSeed">Seed 0</strong></div></div><button id="menuResume" class="primaryAction">Continue factory</button><div class="menuActions"><button data-menu-action="new">New world</button><button data-menu-action="industry">Industry</button><button data-menu-action="atlas">Planet atlas</button><button data-menu-action="saves">Save slots</button><button data-menu-action="import">Import original save</button><button data-menu-action="guide">How to play</button><button data-menu-action="settings">Settings</button></div></div>
+<div id="mainMenu" class="menuBackdrop" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+ <div class="menuPanel">
+  <div class="menuTop"><span class="menuBuild"><span class="menuLamp" aria-hidden="true"></span>Build 0.54</span><button id="menuClose" type="button" aria-label="Close menu" disabled>×</button></div>
+  <div class="menuHero">
+   <svg class="menuLandscape" viewBox="0 0 640 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="menuSky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1b3c48"/><stop offset="1" stop-color="#101e29"/></linearGradient><radialGradient id="menuGlow"><stop stop-color="#b6c99d" stop-opacity=".45"/><stop offset="1" stop-color="#b6c99d" stop-opacity="0"/></radialGradient><pattern id="menuGrid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#638c88" stroke-opacity=".18"/></pattern><linearGradient id="menuFade" x1="0" x2="1"><stop stop-color="#101e29"/><stop offset=".65" stop-color="#101e29" stop-opacity=".65"/><stop offset="1" stop-color="#101e29" stop-opacity=".1"/></linearGradient></defs>
+    <path fill="url(#menuSky)" d="M0 0h640v200H0z"/><ellipse cx="490" cy="55" rx="140" ry="110" fill="url(#menuGlow)"/><path fill="#253d46" d="M0 136 68 106 118 128 186 77 254 127 334 82 385 112 438 56 502 114 552 88 640 131V200H0Z"/><path fill="#142934" d="m0 149 120-20 84 23 97-14 95 18 99-33 145 13v64H0Z"/>
+    <g fill="#0e2028" stroke="#68857f" stroke-width="2"><path d="M392 151v-46h34v46M428 151V77h37v74M440 77V54h12v23M483 151v-63h44v63M532 151V63h10v88M547 151V45h10v106M567 151v-36h49v36M382 151h247v13H382z"/><path d="M434 99h25M434 119h25M488 104h34M488 124h34M572 127h38" stroke="#d7a96a" stroke-opacity=".85"/><path d="M463 88h22v11h-22M427 137h104v-8h31" fill="none" stroke="#a5baab" stroke-width="4"/></g>
+    <path stroke="#698679" fill="none" stroke-width="2" d="M355 151V42h52m-52 0-29 109m29-109 31 109m-47-57h33m-42 31h49m-24-83 24 27h28V42"/><path d="M0 173h640v27H0z" fill="#102028"/><path fill="url(#menuGrid)" d="M0 0h640v200H0z"/><path fill="url(#menuFade)" d="M0 0h640v200H0z"/>
+   </svg>
+   <h1 id="menuTitle">INDUSTRIUM</h1>
+  </div>
+  <div class="menuSaveCard"><div class="menuSaveHead"><span class="menuSectionLabel">FACTORY SAVE</span><span id="menuMode" class="menuMode">No save</span></div>
+   <p id="menuSaveNote" class="menuSaveNote" role="status">Checking for a saved factory…</p><span id="menuSavedAt" class="menuSavedAt"></span>
+   <div class="menuStats"><div><small>Capital</small><strong id="menuCredits">—</strong></div><div><small>Machines</small><strong id="menuMachines">—</strong></div><div><small>Contracts</small><strong id="menuProgress">—</strong></div><div><small>Planet</small><strong id="menuSeed">—</strong></div></div>
+   <button id="menuResume" class="primaryAction menuContinue" type="button" disabled>Continue factory</button>
+  </div>
+  <nav class="menuActions" aria-label="Factory menu">
+   <button data-menu-action="new" class="menuNew" type="button"><span aria-hidden="true">＋</span><span>New game</span><span aria-hidden="true">›</span></button>
+   <button data-menu-action="saves" type="button">Save slots</button><button data-menu-action="import" type="button">Import save</button>
+   <button data-menu-action="settings" type="button">Settings</button><button data-menu-action="guide" type="button">How to play</button>
+   <button data-menu-action="industry" type="button">Industry</button><button data-menu-action="atlas" type="button">Planet atlas</button>
+  </nav>
+ </div>
 </div>
-<div id="newWorldDialog" class="dialogBackdrop" hidden><div class="dialogPanel"><span class="eyebrow">NEW EXPEDITION</span><h2>Generate a planet</h2><p>Four regions, deep caverns, rare ore, crystals and industrial opportunities. Use a seed to recreate the same terrain.</p><label for="worldSeed">World seed</label><input id="worldSeed" inputmode="numeric" type="number" min="1" max="2147483646"><div class="actionGrid"><button id="randomSeed">Random seed</button><button id="newWorldCancel">Cancel</button><button id="newWorldConfirm" class="primaryAction">Create planet</button></div></div></div>
-<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script><script type="module" src="./game.js?v=engine-0530"></script>
+<div id="newWorldDialog" class="dialogBackdrop" hidden role="dialog" aria-modal="true" aria-labelledby="newWorldTitle">
+ <div class="dialogPanel newWorldPanel"><span class="eyebrow">NEW GAME</span><h2 id="newWorldTitle">Generate a planet</h2><p>Explore four regions, deep caverns, and industrial opportunities.</p>
+ <label for="worldSeed">World seed</label><div class="newSeedRow"><input id="worldSeed" inputmode="numeric" type="number" min="1" max="2147483646"><button id="randomSeed" type="button">Random seed</button></div>
+ <label for="newWorldMode">Game mode</label><select id="newWorldMode"><option value="career">Career</option><option value="creative">Creative sandbox</option></select>
+ <label class="newWeather"><input id="newWorldWeather" type="checkbox" checked> Planetary weather</label>
+ <p id="newWorldWarning" class="newWorldWarning" role="status" hidden>Creating a new planet replaces the current autosave. Export or save to a slot before continuing.</p>
+ <div class="actionGrid"><button id="newWorldCancel" type="button">Cancel</button><button id="newWorldConfirm" class="primaryAction" type="button">Create planet</button></div>
+ </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script><script type="module" src="./game.js?v=engine-0540"></script>
 </body></html>

@@ -33,6 +33,7 @@ jobs:
           node tests/alpha051.test.mjs
           node tests/alpha052.test.mjs
           node tests/alpha053.test.mjs
+          node tests/alpha054.test.mjs
       - name: Render authored sprite gallery in Chromium
         shell: bash
         run: |
@@ -148,6 +149,16 @@ jobs:
         with:
           name: pressure-debug-game
           path: ${{ runner.temp }}/pressure-*.png
+      - name: Exercise start menu on real phone and desktop viewports
+        shell: bash
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/gpu-browser/node_modules/playwright" PHASER_FILE="$RUNNER_TEMP/phaser.min.js" OUTPUT_DIR="$RUNNER_TEMP" node tests/menu-browser.cjs
+      - name: Preserve start menu screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: start-menu-game
+          path: ${{ runner.temp }}/menu-*.png
       - name: Prepare Android SDK
         shell: bash
         run: |

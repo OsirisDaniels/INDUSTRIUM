@@ -19,7 +19,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  ]},player:{x:60,y:99,follow:false,health:100,stamina:100,style:'engineer'}}))
  });
  await page.goto('http://127.0.0.1:'+server.address().port+'/engine/index.html');await page.locator('#viewport canvas').waitFor({timeout:25000});await page.waitForFunction(()=>document.getElementById('loading').classList.contains('hide')&&window.__pressureGame);
- await page.locator('[data-menu-action=settings]').tap();await page.locator('#pause').tap();assert.equal(await page.locator('#pause').textContent(),'Resume');
+ await page.locator('[data-menu-action=settings]').tap();await page.locator('#menuPlay').tap();await page.locator('#pause').tap();assert.equal(await page.locator('#pause').textContent(),'Resume');
  const saved=()=>page.evaluate(()=>{window.dispatchEvent(new Event('pagehide'));return JSON.parse(localStorage.getItem('industrium-phaser-engine-v1'))});
  const before=await saved(),pipe=before.factory.m.find(m=>m.kind==='pipe'),valve=before.factory.m.find(m=>m.kind==='pipevalve');
  assert(pipe.pipePressure>=60,'fixture remains pressurized while paused');assert(valve.valveClosed);

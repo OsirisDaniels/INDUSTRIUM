@@ -23,7 +23,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  await page.goto(base+'/engine/index.html');await page.locator('#viewport canvas').waitFor({timeout:25000});await page.waitForFunction(()=>document.getElementById('loading').classList.contains('hide'));
  await page.locator('#menuResume').tap();
  const openSettings=async()=>{await page.locator('#menuOpen').tap();await page.locator('[data-menu-action=settings]').tap();const group=page.locator('details').filter({has:page.locator('summary',{hasText:'Graphics and performance'})});if(!await group.evaluate(el=>el.open))await group.locator('summary').tap()};
- await openSettings();await page.locator('#pause').tap();assert.equal(await page.locator('#pause').textContent(),'Resume');await page.locator('#performanceMode').selectOption('full');assert.equal(await page.locator('#gpuEffects').textContent(),'GPU Off');
+ await openSettings();await page.locator('#menuPlay').tap();await page.locator('#pause').tap();assert.equal(await page.locator('#pause').textContent(),'Resume');await page.locator('#performanceMode').selectOption('full');assert.equal(await page.locator('#gpuEffects').textContent(),'GPU Off');
  const offStatus=await page.locator('#gpuStatus').textContent();assert(offStatus.includes('disabled by default'),offStatus);
  const snapshot=()=>page.locator('#viewport canvas').screenshot({style:'body > :not(#viewport){visibility:hidden!important}'});await page.waitForTimeout(250);const off=await snapshot();
  await page.locator('#gpuEffects').tap();await page.waitForFunction(()=>document.getElementById('gpuStatus').textContent.includes('WebGL active'));await page.waitForTimeout(250);const on=await snapshot();
@@ -40,7 +40,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
  const fallback=await browser.newContext({viewport:{width:360,height:800},hasTouch:true,isMobile:true,deviceScaleFactor:1});const cp=await fallback.newPage();cp.on('pageerror',e=>errors.push(e.message));
  await cp.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...args){if(/webgl/i.test(kind))return null;return original.call(this,kind,...args)}});
  await cp.goto(base+'/engine/index.html');await cp.locator('#viewport canvas').waitFor({timeout:25000});await cp.waitForFunction(()=>document.getElementById('loading').classList.contains('hide'));
- await cp.locator('#menuResume').tap();await cp.locator('#menuOpen').tap();await cp.locator('[data-menu-action=settings]').tap();const cg=cp.locator('details').filter({has:cp.locator('summary',{hasText:'Graphics and performance'})});if(!await cg.evaluate(el=>el.open))await cg.locator('summary').tap();
+ await cp.locator('[data-menu-action=settings]').tap();const cg=cp.locator('details').filter({has:cp.locator('summary',{hasText:'Graphics and performance'})});if(!await cg.evaluate(el=>el.open))await cg.locator('summary').tap();
  assert.match(await cp.locator('#gpuStatus').textContent(),/Unavailable/);assert(await cp.locator('#gpuEffects').isDisabled());assert.deepEqual(errors,[]);await fallback.close();console.log('GAME CANVAS FALLBACK PASS: WebGL unavailable, classic game boot and disabled GPU control');
  }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
